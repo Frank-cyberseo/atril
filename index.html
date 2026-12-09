@@ -766,6 +766,14 @@ function pickSongs(st){const sh=$("sheet");const chosen=new Set();S.query="";
 async function mergeTrack(src,s){const blob=await get("audio",src.id);if(!blob){toast("Esa pista no está guardada");return null}const a={id:uid(),name:src.title,file:src.audioName,duration:src.duration};await put("audio","alt:"+a.id,blob);s.alts=(s.alts||[]).concat(a);
   let note="";if(!src.lyrics.trim()){for(const st of S.sets){if(st.songIds.includes(src.id)){st.songIds=st.songIds.map(x=>x===src.id?s.id:x).filter((x,i,arr)=>arr.indexOf(x)===i);st.trackFor=st.trackFor||{};st.trackFor[s.id]=a.id;await saveSet(st)}}S.songs.delete(src.id);await del("songs",src.id);await del("audio",src.id);note=" La pista suelta se ha quitado de la lista; en sus repertorios queda esta canción con esa versión."}
   await saveSong(s);return note}
+/* botón «Listo» para cerrar el teclado; mientras se escribe, las barras deslizantes no reaccionan a toques */
+(function(){const b=document.createElement("button");b.id="kbDone";b.className="btn cue";b.textContent="Listo ⌄";b.hidden=true;b.setAttribute("aria-label","Cerrar el teclado");
+  b.style.cssText="position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);right:16px;z-index:60;min-height:52px;font-size:20px;padding:0 22px;box-shadow:0 4px 16px rgba(0,0,0,.5)";document.body.appendChild(b);
+  const isTxt=el=>el&&(el.tagName==="TEXTAREA"||(el.tagName==="INPUT"&&/^(text|search|number|)$/i.test(el.type||"")))&&!stage.contains(el);let t;
+  b.addEventListener("pointerdown",e=>e.preventDefault());b.onclick=()=>{const a=document.activeElement;if(a&&a.blur)a.blur()};
+  document.addEventListener("focusin",e=>{if(isTxt(e.target)){clearTimeout(t);b.hidden=false;document.body.classList.add("typing")}});
+  document.addEventListener("focusout",e=>{if(isTxt(e.target)){b.hidden=true;clearTimeout(t);t=setTimeout(()=>{if(!isTxt(document.activeElement))document.body.classList.remove("typing")},600)}});
+  const st=document.createElement("style");st.textContent="body.typing #view input[type=range],body.typing #view select{pointer-events:none}";document.head.appendChild(st)})();
 let DL=null;try{if(window.top!==window&&window.claude&&window.claude.use)window.claude.use("downloads").then(n=>{DL=n;if(n&&S.tab==="settings")render()}).catch(()=>{})}catch(e){}
 function ambOnly(id){const ss=S.sets.filter(st=>st.songIds.includes(id));return ss.length>0&&ss.every(st=>st.kind==="ambient")}
 function renderLibrary(){const v=$("view");const q=norm(S.query);const lf=S.libFilter||"all";const real=sortedSongs().filter(s=>!s.demo);const noT=real.filter(s=>!s.hasAudio&&!(s.alts||[]).length&&s.lyrics.trim()),noL=real.filter(s=>s.hasAudio&&!s.lyrics.trim()&&!ambOnly(s.id));

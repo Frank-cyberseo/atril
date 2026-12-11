@@ -826,6 +826,7 @@ function editSong(id){const s=S.songs.get(id);if(!s)return;S.tab="songs";const v
       ${(s.alts||[]).map(a=>`<div class="row"><input class="input" data-altname="${a.id}" value="${esc(a.name)}" style="flex:1;min-width:140px" aria-label="Nombre de la versión"><span class="dur">${fmt(a.duration)}</span><button class="btn danger" data-altdel="${a.id}">Quitar</button></div>`).join("")||'<span class="sub">Ninguna todavía.</span>'}
     </div>
     <label class="f"><span>Velocidad de la pista: <b id="tempoV">${s.tempo}%</b> (sin cambiar el tono; 100% = original)</span><input type="range" id="eTempo" min="70" max="130" step="1" value="${s.tempo}"></label>
+    <label class="f"><span>Volumen de esta pista: <b id="gainV">${(s.gain||0)>0?"+":""}${s.gain||0} dB</b> (para igualar canciones que suenan más bajas o más altas; 0 = sin cambio)</span><input type="range" id="eGain" min="-6" max="9" step="1" value="${s.gain||0}"></label>
     <div class="f"><span>Tono de la canción: <b id="keyV">${semiTxt(s.key||0)}</b> semitonos (se usa en todos los repertorios salvo donde guardes otro desde el escenario)</span><div class="row" style="gap:8px"><button class="btn" id="eKeyM">♭ Bajar</button><button class="btn" id="eKeyP">♯ Subir</button><button class="btn ghost" id="eKey0">Original</button></div></div>
   </div>
   <div class="stack" style="background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px">
@@ -851,6 +852,7 @@ function editSong(id){const s=S.songs.get(id);if(!s)return;S.tab="songs";const v
   $("eTitle").oninput=e=>{s.title=e.target.value||"Sin título";save()};
   $("eLyrics").oninput=e=>{s.lyrics=e.target.value;save()};
   $("eTempo").oninput=e=>{s.tempo=+e.target.value;$("tempoV").textContent=s.tempo+"%";save()};
+  $("eGain").oninput=e=>{s.gain=+e.target.value;$("gainV").textContent=(s.gain>0?"+":"")+s.gain+" dB";save()};
   const setKey=k=>{s.key=Math.max(-6,Math.min(6,k));$("keyV").textContent=semiTxt(s.key);save()};$("eKeyM").onclick=()=>setKey((s.key||0)-1);$("eKeyP").onclick=()=>setKey((s.key||0)+1);$("eKey0").onclick=()=>setKey(0);
   $("eFont").oninput=e=>{s.font=+e.target.value;$("fontV").textContent=s.font;save()};
   $("eSpeed").oninput=e=>{s.speed=+e.target.value;$("speedV").textContent=s.speed;save()};
@@ -1082,7 +1084,7 @@ function ambRender(){const b=ambBar();if(!A.st){b.hidden=true;document.querySele
 async function ambLoad(i,play){A.i=i;const s=S.songs.get(A.ids[i]);if(A.url){URL.revokeObjectURL(A.url);A.url=null}A.audio.pause();
   const alt=altFor(A.st,s);const blob=s&&(s.hasAudio||alt)?await get("audio",alt?"alt:"+alt.id:s.id):null;
   if(!blob){toast(`${s?s.title:"Esta canción"} no tiene pista. Paso a la siguiente.`);ambRender();if(i<A.ids.length-1)setTimeout(()=>ambLoad(i+1,play),800);return}
-  A.url=URL.createObjectURL(blob);A.audio.src=A.url;if(boost()>1)ambGraph();ctxGo();A.audio.volume=A.vol;A.fading=false;ambRender();if(play)A.audio.play().catch(()=>toast("Pulsa ▶ para empezar"))}
+  A.url=URL.createObjectURL(blob);A.audio.src=A.url;curSong=s;if(boost()!==1)ambGraph();busUpd();ctxGo();A.audio.volume=A.vol;A.fading=false;ambRender();if(play)A.audio.play().catch(()=>toast("Pulsa ▶ para empezar"))}
 function ambPlay(st,ids,i){A.st=st;A.ids=ids;ambLoad(i,true)}
 function ambStop(now){if(!A.st)return;const end=()=>{A.audio.pause();A.audio.volume=A.vol;A.fading=false;if(now){A.st=null;if(A.url){URL.revokeObjectURL(A.url);A.url=null}}ambRender()};
   if(now||A.audio.paused)return end();A.fading=true;const v0=A.audio.volume,t0=performance.now(),dur=3000;const step=t=>{const k=Math.min(1,(t-t0)/dur);A.audio.volume=v0*(1-k);if(k<1&&A.fading)requestAnimationFrame(step);else end()};requestAnimationFrame(step)}
@@ -1112,20 +1114,23 @@ let AC;function actx(){return AC||(AC=new(window.AudioContext||window.webkitAudi
 /* cambio de tono en tiempo real con Signalsmith Stretch: la pista suena a su velocidad normal y el tono cambia al momento, sin preparar nada */
 const T={ctx:null,src:null,node:null,on:false,ready:null,bus:null,lim:null,asrc:null};
 /* amplificador: ganancia por encima del 100 % con limitador para que no sature */
-const boost=()=>Math.max(1,Math.min(3,(S.prefs.boost||100)/100));
+let curSong=null;const songG=()=>Math.pow(10,((curSong&&curSong.gain)||0)/20);
+const boost=()=>Math.max(1,Math.min(6,(S.prefs.boost||100)/100))*songG();
+const dbTxt=v=>{const d=20*Math.log10(v/100);return v+"% (+"+d.toFixed(1).replace(".",",")+" dB)"};
+function busUpd(){if(T.bus)T.bus.gain.setTargetAtTime(boost(),T.ctx.currentTime,0.05)}
 function bus(){if(T.bus)return T.bus;const c=T.ctx=actx();T.bus=c.createGain();T.bus.gain.value=boost();T.lim=c.createDynamicsCompressor();
-  T.lim.threshold.value=-2;T.lim.knee.value=2;T.lim.ratio.value=20;T.lim.attack.value=0.002;T.lim.release.value=0.2;T.bus.connect(T.lim);T.lim.connect(c.destination);return T.bus}
+  T.lim.threshold.value=-1.5;T.lim.knee.value=0;T.lim.ratio.value=20;T.lim.attack.value=0.001;T.lim.release.value=0.12;T.bus.connect(T.lim);T.lim.connect(c.destination);return T.bus}
 function ambGraph(){if(T.asrc)return;bus();try{T.asrc=T.ctx.createMediaElementSource(A.audio);T.asrc.connect(T.bus)}catch(e){}}
 async function stageGraph(){if(T.src)return;bus();T.src=T.ctx.createMediaElementSource(G.audio);T.src.connect(T.bus)}
 function ctxGo(){if(T.ctx&&T.ctx.state!=="running")T.ctx.resume().catch(()=>{})}
-function setBoost(v){v=Math.max(100,Math.min(300,v));S.prefs.boost=v;savePrefs();if(v>100){if(!stage.hidden&&G.url)stageGraph();if(A.st)ambGraph()}if(T.bus){T.bus.gain.setTargetAtTime(boost(),T.ctx.currentTime,0.05)}ctxGo();
-  document.querySelectorAll("[data-boostv]").forEach(x=>x.textContent=v+"%");if(v>=200)toast("Amplificación alta: vigila que no distorsione y protege oídos y altavoces")}
+function setBoost(v){v=Math.max(100,Math.min(600,v));S.prefs.boost=v;savePrefs();if(v>100){if(!stage.hidden&&G.url)stageGraph();if(A.st)ambGraph()}busUpd();ctxGo();
+  document.querySelectorAll("[data-boostv]").forEach(x=>x.textContent=v+"%");toast("Amplificador "+dbTxt(v)+(v>=300?". Vigila que no distorsione":""))}
 function tonoInit(){if(T.ready)return T.ready;T.ready=(async()=>{await stageGraph();
   try{T.node=await SignalsmithStretch(T.ctx);T.node.connect(T.bus);T.node.schedule({active:true,semitones:0})}catch(e){T.node=null}return T})();return T.ready}
 /* velocidad de alta calidad: la pista se acelera o frena como un disco (cambia también el tono) y Signalsmith devuelve el tono al original (+ el cambio de tono elegido) */
 const pp=v=>{try{G.audio.preservesPitch=v;G.audio.webkitPreservesPitch=v}catch(e){}};
 async function applySemi(semi){const r=rate();G.audio.playbackRate=r;const eff=semi-12*Math.log2(r);
-  if(boost()>1)await stageGraph();
+  if(boost()!==1)await stageGraph();busUpd();
   if(Math.abs(eff)<0.01&&r===1){pp(true);if(T.on){T.src.disconnect();T.src.connect(T.bus);T.on=false}ctxGo();return true}
   await tonoInit();if(T.ctx.state!=="running")try{await T.ctx.resume()}catch(e){}
   if(!T.node){pp(true);return !semi}
@@ -1142,7 +1147,7 @@ async function openStage(ids,i,name,st){if(!ids.length)return;G.ids=ids;G.name=n
   try{if(document.documentElement.requestFullscreen&&!document.fullscreenElement)await document.documentElement.requestFullscreen()}catch(e){}
   wakeOn();await loadSong(i,S.prefs.autostart);showCtl();cancelAnimationFrame(G.raf);G.last=performance.now();G.raf=requestAnimationFrame(tick)}
 async function loadSong(i,autoplay){clearAdv();$("endcard").hidden=true;G.audio.pause();if(G.url){URL.revokeObjectURL(G.url);G.url=null}
-  G.i=Math.max(0,Math.min(G.ids.length-1,i));const s=S.songs.get(G.ids[G.i]);G.song=s;G.src=null;G.pf=1;G.semi=0;G.cur=0;G.pos=0;G.offset=0;G.clock=0;G.running=false;
+  G.i=Math.max(0,Math.min(G.ids.length-1,i));const s=S.songs.get(G.ids[G.i]);G.song=s;curSong=s;G.src=null;G.pf=1;G.semi=0;G.cur=0;G.pos=0;G.offset=0;G.clock=0;G.running=false;
   lyricsEl.style.fontSize=s.font+"px";lyricsEl.innerHTML=lyricsHTML(s);scroller.scrollTop=0;
   $("stPos").textContent=G.ids.length>1?`${G.i+1}/${G.ids.length} · ${G.name}`:G.name;
   const nx=S.songs.get(G.ids[G.i+1]);$("stNext").innerHTML=nx?`Siguiente: <b>${esc(nx.title)}</b>`:(G.ids.length>1?"Última canción":"");

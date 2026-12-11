@@ -832,7 +832,7 @@ function renderLibrary(){const v=$("view");const q=norm(S.query);let lf=S.libFil
     toastUndo(others.length?`${s.title} añadida a ${st.name}. Sigue en ${others.join(", ")}, así que también se queda en Canciones.`:`${s.title} → ${st.name}`,async()=>{st.songIds=st.songIds.filter(y=>y!==id);if(created&&!st.songIds.length){S.sets=S.sets.filter(x=>x!==st);await del("setlists",st.id)}else await saveSet(st);renderLibrary();toast("Deshecho")})});
   if($("copyList"))$("copyList").onclick=()=>{const txt=(lf==="not"?"Letras sin pista":"Pistas sin letra")+" ("+songs.length+")\n"+songs.map(s=>"- "+s.title+(lf==="nol"&&s.audioName?"  ["+s.audioName+"]":"")).join("\n");navigator.clipboard.writeText(txt).then(()=>toast("Lista copiada. Pégala en WhatsApp, una nota o aquí en el chat.")).catch(()=>toast("No se ha podido copiar en este navegador"))};
   $("libQ").oninput=e=>{S.query=e.target.value;const pos=e.target.selectionStart;renderLibrary();const i=$("libQ");i.focus();i.setSelectionRange(pos,pos)};
-  v.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>editSong(b.dataset.edit,null));
+  v.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{S.libY=window.scrollY;editSong(b.dataset.edit,null)});
   v.querySelectorAll("[data-play]").forEach(b=>b.onclick=()=>openStage([b.dataset.play],0,"Desde Canciones"));
 }
 
@@ -874,7 +874,7 @@ function editSong(id,from){const s=S.songs.get(id);if(!s)return;if(from!==undefi
   </div>`;
   const modeHelp=()=>{const sy=syncPref();$("modeHelp").textContent=sy?"Desfile: sincronizado con la pista (se cambia en Ajustes). La velocidad fija solo se usa en canciones sin pista.":"Desfile: velocidad fija (se cambia en Ajustes). Un número más alto va más rápido.";$("speedF").style.opacity=sy?.5:1};modeHelp();
   let t;const save=()=>{clearTimeout(t);t=setTimeout(async()=>{await saveSong(s);$("saved")&&($("saved").textContent="Guardado ✓")},350)};
-  $("back").onclick=()=>{const f=S.editFrom;S.editFrom=null;if(f&&S.sets.find(x=>x.id===f.set)){S.tab="sets";S.openSet=f.set;render();requestAnimationFrame(()=>window.scrollTo(0,f.y||0))}else{S.tab="songs";render()}};
+  $("back").onclick=()=>{const f=S.editFrom;S.editFrom=null;if(f&&S.sets.find(x=>x.id===f.set)){S.tab="sets";S.openSet=f.set;render();requestAnimationFrame(()=>window.scrollTo(0,f.y||0))}else{S.tab="songs";render();const y=S.libY||0;requestAnimationFrame(()=>window.scrollTo(0,y))}};
   $("eNum").oninput=e=>{s.num=e.target.value.trim();save()};
   $("eTitle").oninput=e=>{s.title=e.target.value||"Sin título";save()};
   $("eLyrics").oninput=e=>{s.lyrics=e.target.value;save()};
@@ -895,7 +895,7 @@ function editSong(id,from){const s=S.songs.get(id);if(!s)return;if(from!==undefi
   v.querySelectorAll("[data-altdel]").forEach(b=>armConfirm(b,"¿Seguro?",async()=>{const id=b.dataset.altdel;s.alts=s.alts.filter(x=>x.id!==id);await del("audio","alt:"+id);for(const st of S.sets){if(st.trackFor&&st.trackFor[s.id]===id){delete st.trackFor[s.id];await saveSet(st)}}await saveSong(s);editSong(s.id)}));
   if($("eNoAudio"))armConfirm($("eNoAudio"),"¿Seguro?",async()=>{await del("audio",s.id);s.hasAudio=false;s.audioName="";s.duration=0;await saveSong(s);editSong(s.id)});
   v.querySelectorAll("[data-set]").forEach(c=>c.onchange=async()=>{const st=S.sets.find(x=>x.id===c.dataset.set);if(c.checked){if(!st.songIds.includes(s.id))st.songIds.push(s.id)}else st.songIds=st.songIds.filter(x=>x!==s.id);await saveSet(st);toast(c.checked?`Añadida a ${st.name}`:`Quitada de ${st.name}`)});
-  $("eTry").onclick=async()=>{await saveSong(s);openStage([s.id],0,"Desde Canciones")};
+  $("eTry").onclick=async()=>{await saveSong(s);const y=window.scrollY;await openStage([s.id],0,"Desde Canciones");G.ret={id:s.id,y}};
   armConfirm($("eDel"),"¿Borrar de todo? Pulsa otra vez",async()=>{S.songs.delete(s.id);await del("songs",s.id);await del("audio",s.id);for(const a of (s.alts||[]))await del("audio","alt:"+a.id);for(const st of S.sets){if(st.songIds.includes(s.id)){st.songIds=st.songIds.filter(x=>x!==s.id);await saveSet(st)}}toast("Canción borrada");const f=S.editFrom;S.editFrom=null;if(f&&S.sets.find(x=>x.id===f.set)){S.tab="sets";S.openSet=f.set}else S.tab="songs";render()});
 }
 
@@ -1191,7 +1191,7 @@ function syncOn(){return G.song&&syncPref()&&hasTrack()&&aD()>0}
 function now(){return hasTrack()?aT():G.clock}
 function base(){const s=G.song,d=aD()||s.duration||0,tail=Math.min(6,d*0.05);const span=Math.max(1,d-s.delay-tail);const p=Math.min(1,Math.max(0,(aT()-s.delay)/span));return p*endScroll()}
 
-async function openStage(ids,i,name,st){if(!ids.length)return;G.ids=ids;G.name=name;G.set=st||null;stage.hidden=false;document.body.style.overflow="hidden";
+async function openStage(ids,i,name,st){if(!ids.length)return;G.ret=null;G.retY=window.scrollY;G.ids=ids;G.name=name;G.set=st||null;stage.hidden=false;document.body.style.overflow="hidden";
   try{if(document.documentElement.requestFullscreen&&!document.fullscreenElement)await document.documentElement.requestFullscreen()}catch(e){}
   wakeOn();await loadSong(i,S.prefs.autostart);showCtl();cancelAnimationFrame(G.raf);G.last=performance.now();G.raf=requestAnimationFrame(tick)}
 async function loadSong(i,autoplay){clearAdv();$("endcard").hidden=true;G.audio.pause();if(G.url){URL.revokeObjectURL(G.url);G.url=null}
@@ -1295,7 +1295,7 @@ document.addEventListener("keydown",e=>{if(stage.hidden)return;const k=e.key;if(
 async function wakeOn(){try{if("wakeLock" in navigator)G.wake=await navigator.wakeLock.request("screen")}catch(e){G.wake=null}}
 document.addEventListener("visibilitychange",()=>{if(!stage.hidden&&document.visibilityState==="visible")wakeOn()});
 function closeStage(){pause();clearAdv();stage.hidden=true;document.body.style.overflow="";$("endcard").hidden=true;cancelAnimationFrame(G.raf);
-  try{G.wake&&G.wake.release()}catch(e){}G.wake=null;try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}render()}
+  try{G.wake&&G.wake.release()}catch(e){}G.wake=null;try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}const r=G.ret;G.ret=null;if(r&&S.songs.has(r.id)){editSong(r.id);requestAnimationFrame(()=>window.scrollTo(0,r.y))}else{const y=G.retY||0;render();requestAnimationFrame(()=>window.scrollTo(0,y))}}
 
 /* ================= Ejemplos para la primera vez ================= */
 function demoWav(sec){const sr=22050,n=sr*sec,b=new ArrayBuffer(44+n*2),v=new DataView(b);const w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};

@@ -150,6 +150,7 @@ body{font-size:21px}
 #view .seg button,#sheet .seg button{font-size:20px;min-height:60px}
 #view .card h2{font-size:34px}#view .card .meta{font-size:21px;color:var(--fg)}#view .card{min-height:130px}
 #view .note,#sheet .note{font-size:19px}
+.st-reset{background:none;border:1px dashed #555;border-radius:10px;min-height:48px;color:#fff;font-size:inherit;padding:0 6px}
 .st-pos{font-size:22px;color:#ddd;line-height:1.15;min-width:0}.st-ctx{font-family:var(--f-ui);font-weight:600;font-size:16px;color:var(--cue)}.st-next{font-size:20px;color:#ddd}.times{font-size:18px;color:#ccc}.sbtn small{font-size:14px;color:#ccc}
 #ambBar .btn{min-height:56px;font-size:20px}#ambBar .btn.icon{width:56px}#ambBar .dur{font-size:19px}
 #view label.f,#sheet label.f{font-size:19px}
@@ -190,8 +191,8 @@ body{font-size:21px}
       <div class="st-group"><small>&nbsp;TEXTO</small><button class="sbtn" id="fMinus" aria-label="Texto más pequeño">A−</button><span class="st-val" id="fVal"></span><button class="sbtn" id="fPlus" aria-label="Texto más grande">A+</button></div>
       <div class="st-group" id="speedGroup"><small>&nbsp;DESFILE</small><button class="sbtn" id="sMinus" aria-label="Más lento">−</button><span class="st-val" id="sVal"></span><button class="sbtn" id="sPlus" aria-label="Más rápido">+</button></div>
       <div class="st-group" id="boostGroup"><small>&nbsp;AMPLI</small><button class="sbtn" id="bMinus" aria-label="Menos amplificación">−</button><span class="st-val" data-boostv style="min-width:52px">100%</span><button class="sbtn" id="bPlus" aria-label="Más amplificación">+</button></div>
-      <div class="st-group" id="tempoGroup"><small>&nbsp;VELOC. PISTA</small><button class="sbtn" id="pMinus" aria-label="Pista más lenta">−</button><span class="st-val" id="pVal">100%</span><button class="sbtn" id="pPlus" aria-label="Pista más rápida">+</button></div>
-      <div class="st-group" id="keyGroup"><small>&nbsp;TONO</small><button class="sbtn" id="kMinus" aria-label="Bajar medio tono">♭−</button><span class="st-val" id="kVal">0</span><button class="sbtn" id="kPlus" aria-label="Subir medio tono">♯+</button><button class="sbtn" id="kSave" hidden aria-label="Guardar este tono">Guardar</button></div>
+      <div class="st-group" id="tempoGroup"><small>&nbsp;VELOC. PISTA</small><button class="sbtn" id="pMinus" aria-label="Pista más lenta">−</button><button class="st-val st-reset" id="pVal" aria-label="Volver la velocidad al 100 %">100%</button><button class="sbtn" id="pPlus" aria-label="Pista más rápida">+</button></div>
+      <div class="st-group" id="keyGroup"><small>&nbsp;TONO</small><button class="sbtn" id="kMinus" aria-label="Bajar medio tono">♭−</button><button class="st-val st-reset" id="kVal" aria-label="Volver al tono original">0</button><button class="sbtn" id="kPlus" aria-label="Subir medio tono">♯+</button><button class="sbtn" id="kSave" hidden aria-label="Guardar este tono">Guardar</button></div>
       <button class="sbtn" id="stSync" aria-label="Cambiar modo de desfile"></button>
       <button class="sbtn" id="stReh" aria-label="Modo ensayo: avanzar y retroceder"></button>
     </div>
@@ -851,8 +852,8 @@ function editSong(id,from){const s=S.songs.get(id);if(!s)return;if(from!==undefi
       <div class="sub">Por ejemplo, la de dúo y la de solo. La letra es la misma; en cada repertorio eliges qué versión suena.</div>
       ${(s.alts||[]).map(a=>`<div class="row"><input class="input" data-altname="${a.id}" value="${esc(a.name)}" style="flex:1;min-width:140px" aria-label="Nombre de la versión"><span class="dur">${fmt(a.duration)}</span><button class="btn danger" data-altdel="${a.id}">Quitar</button></div>`).join("")||'<span class="sub">Ninguna todavía.</span>'}
     </div>
-    <label class="f"><span>Velocidad de la pista: <b id="tempoV">${s.tempo}%</b> (sin cambiar el tono; 100% = original). Es la velocidad general: los repertorios donde la hayas cambiado en el escenario guardan la suya.</span><input type="range" id="eTempo" min="70" max="130" step="1" value="${s.tempo}"></label>
-    <label class="f"><span>Volumen de esta pista: <b id="gainV">${(s.gain||0)>0?"+":""}${s.gain||0} dB</b> (para igualar canciones que suenan más bajas o más altas; 0 = sin cambio)</span><input type="range" id="eGain" min="-6" max="9" step="1" value="${s.gain||0}"></label>
+    <label class="f"><span>Velocidad de la pista: <b id="tempoV">${s.tempo}%</b> (sin cambiar el tono; 100% = original). Es la velocidad general: los repertorios donde la hayas cambiado en el escenario guardan la suya.</span></label><div class="row" style="gap:8px;margin-top:-6px"><button class="btn" id="eTempoM">− Más lenta</button><button class="btn" id="eTempoP">+ Más rápida</button><button class="btn ghost" id="eTempo0">Original (100%)</button></div>
+    <label class="f"><span>Volumen de esta pista: <b id="gainV">${(s.gain||0)>0?"+":""}${s.gain||0} dB</b> (para igualar canciones que suenan más bajas o más altas; 0 = sin cambio)</span></label><div class="row" style="gap:8px;margin-top:-6px"><button class="btn" id="eGainM">− Bajar</button><button class="btn" id="eGainP">+ Subir</button><button class="btn ghost" id="eGain0">Original (0 dB)</button></div>
     <div class="f"><span>Tono de la canción: <b id="keyV">${semiTxt(s.key||0)}</b> semitonos (se usa en todos los repertorios salvo donde guardes otro desde el escenario)</span><div class="row" style="gap:8px"><button class="btn" id="eKeyM">♭ Bajar</button><button class="btn" id="eKeyP">♯ Subir</button><button class="btn ghost" id="eKey0">Original</button></div></div>
   </div>
   <div class="stack" style="background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px">
@@ -877,8 +878,8 @@ function editSong(id,from){const s=S.songs.get(id);if(!s)return;if(from!==undefi
   $("eNum").oninput=e=>{s.num=e.target.value.trim();save()};
   $("eTitle").oninput=e=>{s.title=e.target.value||"Sin título";save()};
   $("eLyrics").oninput=e=>{s.lyrics=e.target.value;save()};
-  $("eTempo").oninput=e=>{s.tempo=+e.target.value;$("tempoV").textContent=s.tempo+"%";save()};
-  $("eGain").oninput=e=>{s.gain=+e.target.value;$("gainV").textContent=(s.gain>0?"+":"")+s.gain+" dB";save()};
+  const setT=t=>{s.tempo=Math.max(70,Math.min(130,t));$("tempoV").textContent=s.tempo+"%";save()};$("eTempoM").onclick=()=>setT((s.tempo||100)-1);$("eTempoP").onclick=()=>setT((s.tempo||100)+1);$("eTempo0").onclick=()=>setT(100);
+  const setG=g=>{s.gain=Math.max(-6,Math.min(9,g));$("gainV").textContent=(s.gain>0?"+":"")+s.gain+" dB";save()};$("eGainM").onclick=()=>setG((s.gain||0)-1);$("eGainP").onclick=()=>setG((s.gain||0)+1);$("eGain0").onclick=()=>setG(0);
   const setKey=k=>{s.key=Math.max(-6,Math.min(6,k));$("keyV").textContent=semiTxt(s.key);save()};$("eKeyM").onclick=()=>setKey((s.key||0)-1);$("eKeyP").onclick=()=>setKey((s.key||0)+1);$("eKey0").onclick=()=>setKey(0);
   $("eFont").oninput=e=>{s.font=+e.target.value;$("fontV").textContent=s.font;save()};
   $("eSpeed").oninput=e=>{s.speed=+e.target.value;$("speedV").textContent=s.speed;save()};
@@ -1248,7 +1249,7 @@ $("stSync").onclick=()=>{const s=G.song;if(!G.url)return;s.mode=s.mode==="sync"?
 $("stExit").onclick=closeStage;
 $("bMinus").onclick=()=>setBoost((S.prefs.boost||100)-25);$("bPlus").onclick=()=>setBoost((S.prefs.boost||100)+25);
 const setTempo=d=>{const s=G.song;if(!G.url)return;const v=Math.max(70,Math.min(130,tempoIn(G.set,s)+d));if(G.set){G.set.tempoFor=G.set.tempoFor||{};G.set.tempoFor[s.id]=v;const st=G.set;clearTimeout(saveT);saveT=setTimeout(()=>{saveSet(st);toast(`Velocidad ${v}% guardada solo en ${st.name}`)},600)}else{s.tempo=v;persist(`Velocidad ${v}% guardada en la canción (repertorios con velocidad propia no cambian)`)}applySemi(G.semi);updateCtl()};
-$("pMinus").onclick=()=>setTempo(-2);$("pPlus").onclick=()=>setTempo(2);
+$("pMinus").onclick=()=>setTempo(-2);$("pVal").onclick=()=>{if(G.song&&G.url){const c=tempoIn(G.set,G.song);if(c!==100)setTempo(100-c)}};$("kVal").onclick=()=>{if(G.src&&G.semi!==0){setSemi(0);toast("Tono original. Pulsa «Guardar» si quieres dejarlo así")}};$("pPlus").onclick=()=>setTempo(2);
 $("kMinus").onclick=()=>{if(G.src)setSemi(G.semi-1)};$("kPlus").onclick=()=>{if(G.src)setSemi(G.semi+1)};
 $("kSave").onclick=async()=>{const s=G.song;if(G.set){G.set.keyFor=G.set.keyFor||{};G.set.keyFor[s.id]=G.semi;await saveSet(G.set);toast(`Tono ${semiTxt(G.semi)} guardado para ${s.title} en ${G.set.name}`)}else{s.key=G.semi;await saveSong(s);toast(`Tono ${semiTxt(G.semi)} guardado en la canción (repertorios con tono propio no cambian)`)}updateCtl()};
 function seekTo(t){const s=G.song;if(!s)return;const d=hasTrack()?(aD()||s.duration||0):0;t=Math.max(0,d?Math.min(d-0.5,t):t);

@@ -861,9 +861,9 @@ function editSong(id,from){const s=S.songs.get(id);if(!s)return;if(from!==undefi
     
     <div class="sub" id="modeHelp"></div>
     <div class="grid2">
-      <label class="f"><span>Tamaño del texto: <b id="fontV">${s.font}</b></span><input type="range" id="eFont" min="24" max="140" step="2" value="${s.font}"></label>
-      <label class="f" id="speedF"><span>Velocidad fija: <b id="speedV">${s.speed}</b></span><input type="range" id="eSpeed" min="4" max="160" step="1" value="${s.speed}"></label>
-      <label class="f"><span>Segundos de intro antes de que empiece a moverse: <b id="delayV">${s.delay}</b></span><input type="range" id="eDelay" min="0" max="90" step="1" value="${s.delay}"></label>
+      <div class="stack" style="gap:8px"><label class="f"><span>Tamaño del texto: <b id="fontV">${s.font}</b></span></label><div class="row" style="gap:8px"><button class="btn" id="eFontM" aria-label="Bajar" style="min-width:76px;font-size:28px">−</button><button class="btn" id="eFontP" aria-label="Subir" style="min-width:76px;font-size:28px">+</button><button class="btn ghost" id="eFont0">Predeterminado (${S.prefs.defFont})</button></div></div>
+      <div class="stack" style="gap:8px"><label class="f" id="speedF"><span>Velocidad fija: <b id="speedV">${s.speed}</b></span></label><div class="row" style="gap:8px"><button class="btn" id="eSpeedM" aria-label="Bajar" style="min-width:76px;font-size:28px">−</button><button class="btn" id="eSpeedP" aria-label="Subir" style="min-width:76px;font-size:28px">+</button><button class="btn ghost" id="eSpeed0">Predeterminado (${S.prefs.defSpeed})</button></div></div>
+      <div class="stack" style="gap:8px"><label class="f"><span>Segundos de intro antes de que empiece a moverse: <b id="delayV">${s.delay}</b></span></label><div class="row" style="gap:8px"><button class="btn" id="eDelayM" aria-label="Bajar" style="min-width:76px;font-size:28px">−</button><button class="btn" id="eDelayP" aria-label="Subir" style="min-width:76px;font-size:28px">+</button><button class="btn ghost" id="eDelay0">Sin intro (0)</button></div></div>
     </div>
   </div>
   <div class="stack" style="background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px">
@@ -881,9 +881,8 @@ function editSong(id,from){const s=S.songs.get(id);if(!s)return;if(from!==undefi
   const setT=t=>{s.tempo=Math.max(70,Math.min(130,t));$("tempoV").textContent=s.tempo+"%";save()};$("eTempoM").onclick=()=>setT((s.tempo||100)-1);$("eTempoP").onclick=()=>setT((s.tempo||100)+1);$("eTempo0").onclick=()=>setT(100);
   const setG=g=>{s.gain=Math.max(-6,Math.min(9,g));$("gainV").textContent=(s.gain>0?"+":"")+s.gain+" dB";save()};$("eGainM").onclick=()=>setG((s.gain||0)-1);$("eGainP").onclick=()=>setG((s.gain||0)+1);$("eGain0").onclick=()=>setG(0);
   const setKey=k=>{s.key=Math.max(-6,Math.min(6,k));$("keyV").textContent=semiTxt(s.key);save()};$("eKeyM").onclick=()=>setKey((s.key||0)-1);$("eKeyP").onclick=()=>setKey((s.key||0)+1);$("eKey0").onclick=()=>setKey(0);
-  $("eFont").oninput=e=>{s.font=+e.target.value;$("fontV").textContent=s.font;save()};
-  $("eSpeed").oninput=e=>{s.speed=+e.target.value;$("speedV").textContent=s.speed;save()};
-  $("eDelay").oninput=e=>{s.delay=+e.target.value;$("delayV").textContent=s.delay;save()};
+  const stepper=(p,k,out,min,max,st,def)=>{const set=x=>{s[k]=Math.max(min,Math.min(max,x));$(out).textContent=s[k];save()};$(p+"M").onclick=()=>set((+s[k]||0)-st);$(p+"P").onclick=()=>set((+s[k]||0)+st);$(p+"0").onclick=()=>set(def)};
+  stepper("eFont","font","fontV",24,140,2,S.prefs.defFont);stepper("eSpeed","speed","speedV",4,160,1,S.prefs.defSpeed);stepper("eDelay","delay","delayV",0,90,1,0);
   $("eAudio").onchange=async e=>{const f=e.target.files[0];if(!f)return;if(!isAudio(f)){toast("Ese archivo no es de audio");return}toast("Guardando pista…");await attachAudio(s,f);editSong(s.id);toast("Pista enlazada")};
   $("eAltLib").onclick=()=>{const sh=$("sheet");let q="";const draw=()=>{const tr=sortedSongs().filter(x=>x.hasAudio&&x.id!==s.id&&(!q||fz(q,x.title)>0));sh.querySelector(".sheet-body").innerHTML=tr.map(x=>`<button class="btn ghost" data-src="${x.id}" style="width:100%;justify-content:flex-start;margin:3px 0;text-align:left">${esc(x.title)} <span class="dur">${fmt(x.duration)}</span>${x.lyrics.trim()?' <span class="chip">tiene letra</span>':""}</button>`).join("")||'<div class="empty">Ninguna pista coincide.</div>';
       sh.querySelectorAll("[data-src]").forEach(b=>b.onclick=async()=>{const src=S.songs.get(b.dataset.src);const note=await mergeTrack(src,s);if(note==null)return;sh.hidden=true;editSong(s.id);toast("Versión añadida."+note)})};

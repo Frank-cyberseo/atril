@@ -879,7 +879,7 @@ function editSong(id,from){const s=S.songs.get(id);if(!s)return;if(from!==undefi
   $("eTitle").oninput=e=>{s.title=e.target.value||"Sin título";save()};
   $("eLyrics").oninput=e=>{s.lyrics=e.target.value;save()};
   const setT=t=>{s.tempo=Math.max(70,Math.min(130,t));$("tempoV").textContent=s.tempo+"%";save()};$("eTempoM").onclick=()=>setT((s.tempo||100)-1);$("eTempoP").onclick=()=>setT((s.tempo||100)+1);$("eTempo0").onclick=()=>setT(100);
-  const setG=g=>{s.gain=Math.max(-6,Math.min(9,g));$("gainV").textContent=(s.gain>0?"+":"")+s.gain+" dB";save()};$("eGainM").onclick=()=>setG((s.gain||0)-1);$("eGainP").onclick=()=>setG((s.gain||0)+1);$("eGain0").onclick=()=>setG(0);
+  const setG=g=>{s.gain=Math.max(-20,Math.min(9,g));$("gainV").textContent=(s.gain>0?"+":"")+s.gain+" dB";save()};$("eGainM").onclick=()=>setG((s.gain||0)-1);$("eGainP").onclick=()=>setG((s.gain||0)+1);$("eGain0").onclick=()=>setG(0);
   const setKey=k=>{s.key=Math.max(-6,Math.min(6,k));$("keyV").textContent=semiTxt(s.key);save()};$("eKeyM").onclick=()=>setKey((s.key||0)-1);$("eKeyP").onclick=()=>setKey((s.key||0)+1);$("eKey0").onclick=()=>setKey(0);
   if($("ovClear"))armConfirm($("ovClear"),"¿Seguro? Pulsa otra vez",async()=>{for(const st of S.sets){let ch=false;if(st.keyFor&&st.keyFor[s.id]!=null){delete st.keyFor[s.id];ch=true}if(st.tempoFor&&st.tempoFor[s.id]!=null){delete st.tempoFor[s.id];ch=true}if(ch)await saveSet(st)}await saveSong(s);toast("Ahora todos los repertorios usan el tono y la velocidad de la canción");const y=window.scrollY;editSong(s.id);requestAnimationFrame(()=>window.scrollTo(0,y))});
   const stepper=(p,k,out,min,max,st,def)=>{const set=x=>{s[k]=Math.max(min,Math.min(max,x));$(out).textContent=s[k];save()};$(p+"M").onclick=()=>set((+s[k]||0)-st);$(p+"P").onclick=()=>set((+s[k]||0)+st);$(p+"0").onclick=()=>set(def)};
@@ -1120,7 +1120,7 @@ function ambRender(){const b=ambBar();if(!A.st){b.hidden=true;document.querySele
   <span style="display:flex;align-items:center;gap:4px"><small class="sub">AMPLI</small><button class="btn icon" id="ambBm" aria-label="Menos amplificación">−</button><b data-boostv style="min-width:48px;text-align:center">${S.prefs.boost||100}%</b><button class="btn icon" id="ambBp" aria-label="Más amplificación">+</button></span><label style="display:flex;align-items:center;gap:6px;flex:1;min-width:140px"><span aria-hidden="true">🔈</span><input type="range" id="ambVol" min="0" max="100" value="${Math.round(A.vol*100)}" aria-label="Volumen"></label>${A.audio.paused?`<button class="btn ghost" id="ambClose">Cerrar reproductor</button>`:""}</div>
   <div class="sub">${nx?`Siguiente: ${esc(nx.title)}`:"Última de la lista"}</div></div>`;
   $("ambPP").onclick=()=>{A.audio.paused?A.audio.play().catch(()=>{}):A.audio.pause()};$("ambPrev").onclick=()=>{if(A.audio.currentTime>3)A.audio.currentTime=0;else if(A.i>0)ambLoad(A.i-1,true)};$("ambNext").onclick=()=>{if(A.i<A.ids.length-1)ambLoad(A.i+1,true)};
-  const setAG=g=>{if(!s)return;s.gain=Math.max(-6,Math.min(9,g));ambGraph();busUpd();ctxGo();$("ambG0").textContent=(s.gain>0?"+":"")+s.gain+" dB";clearTimeout(A.gT);A.gT=setTimeout(()=>{saveSong(s);toast(`Volumen de ${s.title}: ${(s.gain>0?"+":"")+s.gain} dB (guardado)`)},700)};$("ambGm").onclick=()=>setAG((s.gain||0)-1);$("ambGp").onclick=()=>setAG((s.gain||0)+1);$("ambG0").onclick=()=>setAG(0);$("ambBm").onclick=()=>setBoost((S.prefs.boost||100)-25);$("ambBp").onclick=()=>setBoost((S.prefs.boost||100)+25);if($("ambClose"))$("ambClose").onclick=()=>ambStop(true);$("ambVol").oninput=e=>{A.vol=e.target.value/100;if(!A.fading)A.audio.volume=A.vol};
+  const setAG=g=>{if(!s)return;s.gain=Math.max(-20,Math.min(9,g));ambGraph();busUpd();ctxGo();$("ambG0").textContent=(s.gain>0?"+":"")+s.gain+" dB";clearTimeout(A.gT);A.gT=setTimeout(()=>{saveSong(s);toast(`Volumen de ${s.title}: ${(s.gain>0?"+":"")+s.gain} dB (guardado)`)},700)};$("ambGm").onclick=()=>setAG((s.gain||0)-1);$("ambGp").onclick=()=>setAG((s.gain||0)+1);$("ambG0").onclick=()=>setAG(0);$("ambBm").onclick=()=>setBoost((S.prefs.boost||100)-25);$("ambBp").onclick=()=>setBoost((S.prefs.boost||100)+25);if($("ambClose"))$("ambClose").onclick=()=>ambStop(true);$("ambVol").oninput=e=>{A.vol=e.target.value/100;if(!A.fading)A.audio.volume=A.vol};
   $("ambSeek").oninput=e=>{if(A.audio.duration)A.audio.currentTime=e.target.value/1000*A.audio.duration}}
 async function ambLoad(i,play){A.i=i;const s=S.songs.get(A.ids[i]);if(A.url){URL.revokeObjectURL(A.url);A.url=null}A.audio.pause();
   const alt=altFor(A.st,s);const blob=s&&(s.hasAudio||alt)?await get("audio",alt?"alt:"+alt.id:s.id):null;
@@ -1163,7 +1163,7 @@ let AC;function actx(){return AC||(AC=new(window.AudioContext||window.webkitAudi
 const T={ctx:null,src:null,node:null,on:false,ready:null,bus:null,lim:null,asrc:null};
 /* amplificador: ganancia por encima del 100 % con limitador para que no sature */
 let curSong=null;const songG=()=>Math.pow(10,((curSong&&curSong.gain)||0)/20);
-const boost=()=>Math.max(1,Math.min(6,(S.prefs.boost||100)/100))*songG();
+const boost=()=>Math.max(.25,Math.min(6,(S.prefs.boost||100)/100))*songG();
 const dbTxt=v=>{const d=20*Math.log10(v/100);return v+"% (+"+d.toFixed(1).replace(".",",")+" dB)"};
 function busUpd(){if(T.bus)T.bus.gain.setTargetAtTime(boost(),T.ctx.currentTime,0.05)}
 function bus(){if(T.bus)return T.bus;const c=T.ctx=actx();T.bus=c.createGain();T.bus.gain.value=boost();T.lim=c.createDynamicsCompressor();
@@ -1171,7 +1171,7 @@ function bus(){if(T.bus)return T.bus;const c=T.ctx=actx();T.bus=c.createGain();T
 function ambGraph(){if(T.asrc)return;bus();try{T.asrc=T.ctx.createMediaElementSource(A.audio);T.asrc.connect(T.bus)}catch(e){}}
 async function stageGraph(){if(T.src)return;bus();T.src=T.ctx.createMediaElementSource(G.audio);T.src.connect(T.bus)}
 function ctxGo(){if(T.ctx&&T.ctx.state!=="running")T.ctx.resume().catch(()=>{})}
-function setBoost(v){v=Math.max(100,Math.min(600,v));S.prefs.boost=v;savePrefs();if(v>100){if(!stage.hidden&&G.url)stageGraph();if(A.st)ambGraph()}busUpd();ctxGo();
+function setBoost(v){v=Math.max(25,Math.min(600,v));S.prefs.boost=v;savePrefs();if(v!==100){if(!stage.hidden&&G.url)stageGraph();if(A.st)ambGraph()}busUpd();ctxGo();
   document.querySelectorAll("[data-boostv]").forEach(x=>x.textContent=v+"%");toast("Amplificador "+dbTxt(v)+(v>=300?". Vigila que no distorsione":""))}
 function tonoInit(){if(T.ready)return T.ready;T.ready=(async()=>{await stageGraph();
   try{T.node=await SignalsmithStretch(T.ctx);T.node.connect(T.bus);T.node.schedule({active:true,semitones:0})}catch(e){T.node=null}return T})();return T.ready}

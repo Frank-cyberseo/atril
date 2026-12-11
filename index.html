@@ -850,7 +850,7 @@ function editSong(id){const s=S.songs.get(id);if(!s)return;S.tab="songs";const v
       <div class="sub">Por ejemplo, la de dúo y la de solo. La letra es la misma; en cada repertorio eliges qué versión suena.</div>
       ${(s.alts||[]).map(a=>`<div class="row"><input class="input" data-altname="${a.id}" value="${esc(a.name)}" style="flex:1;min-width:140px" aria-label="Nombre de la versión"><span class="dur">${fmt(a.duration)}</span><button class="btn danger" data-altdel="${a.id}">Quitar</button></div>`).join("")||'<span class="sub">Ninguna todavía.</span>'}
     </div>
-    <label class="f"><span>Velocidad de la pista: <b id="tempoV">${s.tempo}%</b> (sin cambiar el tono; 100% = original)</span><input type="range" id="eTempo" min="70" max="130" step="1" value="${s.tempo}"></label>
+    <label class="f"><span>Velocidad de la pista: <b id="tempoV">${s.tempo}%</b> (sin cambiar el tono; 100% = original). Es la velocidad general: los repertorios donde la hayas cambiado en el escenario guardan la suya.</span><input type="range" id="eTempo" min="70" max="130" step="1" value="${s.tempo}"></label>
     <label class="f"><span>Volumen de esta pista: <b id="gainV">${(s.gain||0)>0?"+":""}${s.gain||0} dB</b> (para igualar canciones que suenan más bajas o más altas; 0 = sin cambio)</span><input type="range" id="eGain" min="-6" max="9" step="1" value="${s.gain||0}"></label>
     <div class="f"><span>Tono de la canción: <b id="keyV">${semiTxt(s.key||0)}</b> semitonos (se usa en todos los repertorios salvo donde guardes otro desde el escenario)</span><div class="row" style="gap:8px"><button class="btn" id="eKeyM">♭ Bajar</button><button class="btn" id="eKeyP">♯ Subir</button><button class="btn ghost" id="eKey0">Original</button></div></div>
   </div>
@@ -1145,12 +1145,14 @@ function lyricsHTML(s){const lines=String(s.lyrics||"").replace(/\r/g,"").split(
 function guideY(){return scroller.clientHeight*0.30}
 function endScroll(){const ln=lyricsEl.querySelectorAll(".ln,.sec");const last=ln[ln.length-1];if(!last)return 0;return Math.max(0,last.offsetTop+last.offsetHeight-guideY())}
 const aT=()=>G.audio.currentTime*G.pf,aD=()=>(G.audio.duration||0)*G.pf,aSet=t=>{G.audio.currentTime=t/G.pf};
-const rate=()=>((G.song&&G.song.tempo)||100)/100;
+const rate=()=>(G.song?tempoIn(G.set,G.song):100)/100;
 function ctxTxt(){const s=G.song||S.songs.get(G.ids[G.i]);if(!s)return"";
-  if(G.set)return`Tono solo en ${G.set.name} · Velocidad para todas`;
+  if(G.set)return`Tono y velocidad: solo en ${G.set.name}`;
   const ins=S.sets.filter(st=>st.songIds.includes(s.id));
-  const where=ins.length?"Está en "+ins.map(st=>st.name+(st.keyFor&&st.keyFor[s.id]!=null?` (tono propio ${semiTxt(st.keyFor[s.id])})`:"")).join(", "):"No está en ningún repertorio";
+  const own=st=>{const a=[];if(st.keyFor&&st.keyFor[s.id]!=null)a.push("tono "+semiTxt(st.keyFor[s.id]));if(st.tempoFor&&st.tempoFor[s.id]!=null)a.push("veloc. "+st.tempoFor[s.id]+"%");return a.length?` (propio: ${a.join(", ")})`:""};
+  const where=ins.length?"Está en "+ins.map(st=>st.name+own(st)).join(", "):"No está en ningún repertorio";
   return`Ajustes de la canción en general · ${where}`}
+function tempoIn(st,s){const t=st&&st.tempoFor&&st.tempoFor[s.id];return t!=null?t:(s.tempo||100)}
 function keyIn(st,s){const k=st&&st.keyFor&&st.keyFor[s.id];return k!=null?k:(s.key||0)}
 const semiTxt=k=>k>0?"+"+k:k<0?"−"+(-k):"0";
 let AC;function actx(){return AC||(AC=new(window.AudioContext||window.webkitAudioContext)())}
@@ -1218,10 +1220,10 @@ function tick(t){const dt=Math.min(0.1,(t-G.last)/1000);G.last=t;
   }
   G.raf=requestAnimationFrame(tick)}
 
-function updateCtl(){const s=G.song;if(!s)return;document.querySelectorAll("[data-boostv]").forEach(x=>x.textContent=(S.prefs.boost||100)+"%");$("tempoGroup").style.opacity=G.url?1:.4;$("pVal").textContent=(s.tempo||100)+"%";$("keyGroup").style.opacity=G.url?1:.4;$("kVal").textContent=semiTxt(G.semi);$("kSave").hidden=!G.url||G.semi===keyIn(G.set,s)||G.cur!==G.semi;const rh=!!S.prefs.rehearse;$("rehRow").hidden=!rh;$("stReh").innerHTML=rh?"🎯 <small>ENSAYO ON</small>":"🎯 <small>ENSAYO</small>";$("stReh").style.borderColor=rh?"var(--cue)":"";$("stPlay").textContent=isPlaying()?"❚❚":"▶";$("fVal").textContent=s.font;$("sVal").textContent=s.speed;
+function updateCtl(){const s=G.song;if(!s)return;document.querySelectorAll("[data-boostv]").forEach(x=>x.textContent=(S.prefs.boost||100)+"%");$("tempoGroup").style.opacity=G.url?1:.4;$("pVal").textContent=tempoIn(G.set,s)+"%";$("keyGroup").style.opacity=G.url?1:.4;$("kVal").textContent=semiTxt(G.semi);$("kSave").hidden=!G.url||G.semi===keyIn(G.set,s)||G.cur!==G.semi;const rh=!!S.prefs.rehearse;$("rehRow").hidden=!rh;$("stReh").innerHTML=rh?"🎯 <small>ENSAYO ON</small>":"🎯 <small>ENSAYO</small>";$("stReh").style.borderColor=rh?"var(--cue)":"";$("stPlay").textContent=isPlaying()?"❚❚":"▶";$("fVal").textContent=s.font;$("sVal").textContent=s.speed;
   const has=!!G.url;const sync=s.mode==="sync"&&has;$("speedGroup").style.opacity=sync?.4:1;
   $("stSync").innerHTML=has?(s.mode==="sync"?"🔗 <small>SINCRONIZADO</small>":"⏱ <small>VELOC. FIJA</small>"):"<small>SIN PISTA</small>";
-  $("tMode").textContent=has?((G.alt?G.alt.name+" · ":"")+(s.tempo!==100?`Tempo ${s.tempo}% `:"")+(G.semi?`Tono ${semiTxt(G.semi)}`:"")):"Solo letra"}
+  $("tMode").textContent=has?((G.alt?G.alt.name+" · ":"")+(tempoIn(G.set,s)!==100?`Tempo ${tempoIn(G.set,s)}% `:"")+(G.semi?`Tono ${semiTxt(G.semi)}`:"")):"Solo letra"}
 let saveT;function persist(msg){clearTimeout(saveT);saveT=setTimeout(()=>{saveSong(G.song);if(msg)toast(msg)},600)}
 
 /* gestos: arrastrar mueve el texto a mano; un toque oculta o muestra los controles */
@@ -1244,7 +1246,7 @@ $("sMinus").onclick=()=>setSpeed(-2);$("sPlus").onclick=()=>setSpeed(2);
 $("stSync").onclick=()=>{const s=G.song;if(!G.url)return;s.mode=s.mode==="sync"?"fixed":"sync";G.pos=scroller.scrollTop;G.offset=syncOn()?G.pos-base():0;updateCtl();persist(s.mode==="sync"?"Desfile sincronizado con la pista":"Desfile a velocidad fija")};
 $("stExit").onclick=closeStage;
 $("bMinus").onclick=()=>setBoost((S.prefs.boost||100)-25);$("bPlus").onclick=()=>setBoost((S.prefs.boost||100)+25);
-const setTempo=d=>{const s=G.song;if(!G.url)return;s.tempo=Math.max(70,Math.min(130,(s.tempo||100)+d));applySemi(G.semi);updateCtl();persist(`Velocidad de pista ${s.tempo}% guardada en la canción`)};
+const setTempo=d=>{const s=G.song;if(!G.url)return;const v=Math.max(70,Math.min(130,tempoIn(G.set,s)+d));if(G.set){G.set.tempoFor=G.set.tempoFor||{};G.set.tempoFor[s.id]=v;const st=G.set;clearTimeout(saveT);saveT=setTimeout(()=>{saveSet(st);toast(`Velocidad ${v}% guardada solo en ${st.name}`)},600)}else{s.tempo=v;persist(`Velocidad ${v}% guardada en la canción (repertorios con velocidad propia no cambian)`)}applySemi(G.semi);updateCtl()};
 $("pMinus").onclick=()=>setTempo(-2);$("pPlus").onclick=()=>setTempo(2);
 $("kMinus").onclick=()=>{if(G.src)setSemi(G.semi-1)};$("kPlus").onclick=()=>{if(G.src)setSemi(G.semi+1)};
 $("kSave").onclick=async()=>{const s=G.song;if(G.set){G.set.keyFor=G.set.keyFor||{};G.set.keyFor[s.id]=G.semi;await saveSet(G.set);toast(`Tono ${semiTxt(G.semi)} guardado para ${s.title} en ${G.set.name}`)}else{s.key=G.semi;await saveSong(s);toast(`Tono ${semiTxt(G.semi)} guardado en la canción (repertorios con tono propio no cambian)`)}updateCtl()};

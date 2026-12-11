@@ -150,7 +150,7 @@ body{font-size:21px}
 #view .seg button,#sheet .seg button{font-size:20px;min-height:60px}
 #view .card h2{font-size:34px}#view .card .meta{font-size:21px;color:var(--fg)}#view .card{min-height:130px}
 #view .note,#sheet .note{font-size:19px}
-.st-pos{font-size:22px;color:#ddd}.st-next{font-size:20px;color:#ddd}.times{font-size:18px;color:#ccc}.sbtn small{font-size:14px;color:#ccc}
+.st-pos{font-size:22px;color:#ddd;line-height:1.15;min-width:0}.st-ctx{font-family:var(--f-ui);font-weight:600;font-size:16px;color:var(--cue)}.st-next{font-size:20px;color:#ddd}.times{font-size:18px;color:#ccc}.sbtn small{font-size:14px;color:#ccc}
 #ambBar .btn{min-height:56px;font-size:20px}#ambBar .btn.icon{width:56px}#ambBar .dur{font-size:19px}
 #view label.f,#sheet label.f{font-size:19px}
 #view .check,#sheet .check{font-size:19px;min-height:52px}#view .check input,#sheet .check input{width:26px;height:26px}
@@ -831,7 +831,7 @@ function renderLibrary(){const v=$("view");const q=norm(S.query);let lf=S.libFil
   if($("copyList"))$("copyList").onclick=()=>{const txt=(lf==="not"?"Letras sin pista":"Pistas sin letra")+" ("+songs.length+")\n"+songs.map(s=>"- "+s.title+(lf==="nol"&&s.audioName?"  ["+s.audioName+"]":"")).join("\n");navigator.clipboard.writeText(txt).then(()=>toast("Lista copiada. Pégala en WhatsApp, una nota o aquí en el chat.")).catch(()=>toast("No se ha podido copiar en este navegador"))};
   $("libQ").oninput=e=>{S.query=e.target.value;const pos=e.target.selectionStart;renderLibrary();const i=$("libQ");i.focus();i.setSelectionRange(pos,pos)};
   v.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>editSong(b.dataset.edit));
-  v.querySelectorAll("[data-play]").forEach(b=>b.onclick=()=>openStage([b.dataset.play],0,"Canción suelta (fuera de repertorio)"));
+  v.querySelectorAll("[data-play]").forEach(b=>b.onclick=()=>openStage([b.dataset.play],0,"Desde Canciones"));
 }
 
 function editSong(id){const s=S.songs.get(id);if(!s)return;S.tab="songs";const v=$("view");window.scrollTo(0,0);
@@ -895,7 +895,7 @@ function editSong(id){const s=S.songs.get(id);if(!s)return;S.tab="songs";const v
   v.querySelectorAll("[data-altdel]").forEach(b=>armConfirm(b,"¿Seguro?",async()=>{const id=b.dataset.altdel;s.alts=s.alts.filter(x=>x.id!==id);await del("audio","alt:"+id);for(const st of S.sets){if(st.trackFor&&st.trackFor[s.id]===id){delete st.trackFor[s.id];await saveSet(st)}}await saveSong(s);editSong(s.id)}));
   if($("eNoAudio"))armConfirm($("eNoAudio"),"¿Seguro?",async()=>{await del("audio",s.id);s.hasAudio=false;s.audioName="";s.duration=0;await saveSong(s);editSong(s.id)});
   v.querySelectorAll("[data-set]").forEach(c=>c.onchange=async()=>{const st=S.sets.find(x=>x.id===c.dataset.set);if(c.checked){if(!st.songIds.includes(s.id))st.songIds.push(s.id)}else st.songIds=st.songIds.filter(x=>x!==s.id);await saveSet(st);toast(c.checked?`Añadida a ${st.name}`:`Quitada de ${st.name}`)});
-  $("eTry").onclick=async()=>{await saveSong(s);openStage([s.id],0,"Canción suelta (fuera de repertorio)")};
+  $("eTry").onclick=async()=>{await saveSong(s);openStage([s.id],0,"Desde Canciones")};
   armConfirm($("eDel"),"¿Borrar de todo? Pulsa otra vez",async()=>{S.songs.delete(s.id);await del("songs",s.id);await del("audio",s.id);for(const a of (s.alts||[]))await del("audio","alt:"+a.id);for(const st of S.sets){if(st.songIds.includes(s.id)){st.songIds=st.songIds.filter(x=>x!==s.id);await saveSet(st)}}toast("Canción borrada");S.tab="songs";render()});
 }
 
@@ -1146,6 +1146,11 @@ function guideY(){return scroller.clientHeight*0.30}
 function endScroll(){const ln=lyricsEl.querySelectorAll(".ln,.sec");const last=ln[ln.length-1];if(!last)return 0;return Math.max(0,last.offsetTop+last.offsetHeight-guideY())}
 const aT=()=>G.audio.currentTime*G.pf,aD=()=>(G.audio.duration||0)*G.pf,aSet=t=>{G.audio.currentTime=t/G.pf};
 const rate=()=>((G.song&&G.song.tempo)||100)/100;
+function ctxTxt(){const s=G.song||S.songs.get(G.ids[G.i]);if(!s)return"";
+  if(G.set)return`Tono solo en ${G.set.name} · Velocidad para todas`;
+  const ins=S.sets.filter(st=>st.songIds.includes(s.id));
+  const where=ins.length?"Está en "+ins.map(st=>st.name+(st.keyFor&&st.keyFor[s.id]!=null?` (tono propio ${semiTxt(st.keyFor[s.id])})`:"")).join(", "):"No está en ningún repertorio";
+  return`Ajustes de la canción en general · ${where}`}
 function keyIn(st,s){const k=st&&st.keyFor&&st.keyFor[s.id];return k!=null?k:(s.key||0)}
 const semiTxt=k=>k>0?"+"+k:k<0?"−"+(-k):"0";
 let AC;function actx(){return AC||(AC=new(window.AudioContext||window.webkitAudioContext)())}
@@ -1187,7 +1192,7 @@ async function openStage(ids,i,name,st){if(!ids.length)return;G.ids=ids;G.name=n
 async function loadSong(i,autoplay){clearAdv();$("endcard").hidden=true;G.audio.pause();if(G.url){URL.revokeObjectURL(G.url);G.url=null}
   G.i=Math.max(0,Math.min(G.ids.length-1,i));const s=S.songs.get(G.ids[G.i]);G.song=s;curSong=s;G.src=null;G.pf=1;G.semi=0;G.cur=0;G.pos=0;G.offset=0;G.clock=0;G.running=false;
   lyricsEl.style.fontSize=s.font+"px";lyricsEl.innerHTML=lyricsHTML(s);scroller.scrollTop=0;
-  $("stPos").textContent=G.ids.length>1?`${G.i+1}/${G.ids.length} · ${G.name}`:G.name;
+  $("stPos").innerHTML=esc(G.ids.length>1?`${G.i+1}/${G.ids.length} · ${G.name}`:G.name)+"<br><small class=\"st-ctx\">"+esc(ctxTxt())+"</small>";
   const nx=S.songs.get(G.ids[G.i+1]);$("stNext").innerHTML=nx?`Siguiente: <b>${esc(nx.title)}</b>`:(G.ids.length>1?"Última canción":"");
   G.alt=altFor(G.set,s);if(s.hasAudio||G.alt){const blob=await get("audio",G.alt?"alt:"+G.alt.id:s.id);if(blob){G.src=blob;const use=blob;G.url=URL.createObjectURL(use);G.audio.src=G.url;await setSemi(keyIn(G.set,s))}else stageMsg(`La pista de esta canción no está guardada en la tablet${G.alt?" (versión "+esc(G.alt.name)+")":""}. Ábrela en Canciones y vuelve a pulsar “Cambiar pista”.`)}
   else{G.audio.removeAttribute("src");G.audio.load()}
@@ -1242,7 +1247,7 @@ $("bMinus").onclick=()=>setBoost((S.prefs.boost||100)-25);$("bPlus").onclick=()=
 const setTempo=d=>{const s=G.song;if(!G.url)return;s.tempo=Math.max(70,Math.min(130,(s.tempo||100)+d));applySemi(G.semi);updateCtl();persist(`Velocidad de pista ${s.tempo}% guardada en la canción`)};
 $("pMinus").onclick=()=>setTempo(-2);$("pPlus").onclick=()=>setTempo(2);
 $("kMinus").onclick=()=>{if(G.src)setSemi(G.semi-1)};$("kPlus").onclick=()=>{if(G.src)setSemi(G.semi+1)};
-$("kSave").onclick=async()=>{const s=G.song;if(G.set){G.set.keyFor=G.set.keyFor||{};G.set.keyFor[s.id]=G.semi;await saveSet(G.set);toast(`Tono ${semiTxt(G.semi)} guardado para ${s.title} en ${G.set.name}`)}else{s.key=G.semi;await saveSong(s);toast(`Tono ${semiTxt(G.semi)} guardado en la canción`)}updateCtl()};
+$("kSave").onclick=async()=>{const s=G.song;if(G.set){G.set.keyFor=G.set.keyFor||{};G.set.keyFor[s.id]=G.semi;await saveSet(G.set);toast(`Tono ${semiTxt(G.semi)} guardado para ${s.title} en ${G.set.name}`)}else{s.key=G.semi;await saveSong(s);toast(`Tono ${semiTxt(G.semi)} guardado en la canción (repertorios con tono propio no cambian)`)}updateCtl()};
 function seekTo(t){const s=G.song;if(!s)return;const d=hasTrack()?(aD()||s.duration||0):0;t=Math.max(0,d?Math.min(d-0.5,t):t);
   if(hasTrack())aSet(t);else G.clock=t;G.offset=0;
   if(!syncOn()){G.pos=Math.max(0,(t-s.delay))*s.speed*(s.font/56)}else G.pos=base();

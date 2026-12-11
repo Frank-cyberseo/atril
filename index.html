@@ -858,7 +858,7 @@ function editSong(id,from){const s=S.songs.get(id);if(!s)return;if(from!==undefi
   </div>
   <div class="stack" style="background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px">
     <h2>Teleprompter</h2>
-    <div class="seg" role="group" aria-label="Modo de desfile"><button data-mode="sync" aria-pressed="${s.mode==="sync"}">Sincronizado con la pista</button><button data-mode="fixed" aria-pressed="${s.mode==="fixed"}">Velocidad fija</button></div>
+    
     <div class="sub" id="modeHelp"></div>
     <div class="grid2">
       <label class="f"><span>Tamaño del texto: <b id="fontV">${s.font}</b></span><input type="range" id="eFont" min="24" max="140" step="2" value="${s.font}"></label>
@@ -872,7 +872,7 @@ function editSong(id,from){const s=S.songs.get(id);if(!s)return;if(from!==undefi
   </div>
   <div class="row"><button class="btn cue big" id="eTry">▶ Probar en escenario</button><span class="spacer"></span><button class="btn danger" id="eDel">Borrar canción</button></div>
   </div>`;
-  const modeHelp=()=>{$("modeHelp").textContent=s.mode==="sync"?"El texto avanza al ritmo de la pista: llega al final cuando acaba la canción. Sin pista, usa la velocidad fija.":"El texto avanza siempre a la misma velocidad, como en SingerPro. Un número más alto va más rápido.";$("speedF").style.opacity=s.mode==="sync"?.5:1};modeHelp();
+  const modeHelp=()=>{const sy=syncPref();$("modeHelp").textContent=sy?"Desfile: sincronizado con la pista (se cambia en Ajustes). La velocidad fija solo se usa en canciones sin pista.":"Desfile: velocidad fija (se cambia en Ajustes). Un número más alto va más rápido.";$("speedF").style.opacity=sy?.5:1};modeHelp();
   let t;const save=()=>{clearTimeout(t);t=setTimeout(async()=>{await saveSong(s);$("saved")&&($("saved").textContent="Guardado ✓")},350)};
   $("back").onclick=()=>{const f=S.editFrom;S.editFrom=null;if(f&&S.sets.find(x=>x.id===f.set)){S.tab="sets";S.openSet=f.set;render();requestAnimationFrame(()=>window.scrollTo(0,f.y||0))}else{S.tab="songs";render()}};
   $("eNum").oninput=e=>{s.num=e.target.value.trim();save()};
@@ -884,7 +884,6 @@ function editSong(id,from){const s=S.songs.get(id);if(!s)return;if(from!==undefi
   $("eFont").oninput=e=>{s.font=+e.target.value;$("fontV").textContent=s.font;save()};
   $("eSpeed").oninput=e=>{s.speed=+e.target.value;$("speedV").textContent=s.speed;save()};
   $("eDelay").oninput=e=>{s.delay=+e.target.value;$("delayV").textContent=s.delay;save()};
-  v.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{s.mode=b.dataset.mode;v.querySelectorAll("[data-mode]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));modeHelp();save()});
   $("eAudio").onchange=async e=>{const f=e.target.files[0];if(!f)return;if(!isAudio(f)){toast("Ese archivo no es de audio");return}toast("Guardando pista…");await attachAudio(s,f);editSong(s.id);toast("Pista enlazada")};
   $("eAltLib").onclick=()=>{const sh=$("sheet");let q="";const draw=()=>{const tr=sortedSongs().filter(x=>x.hasAudio&&x.id!==s.id&&(!q||fz(q,x.title)>0));sh.querySelector(".sheet-body").innerHTML=tr.map(x=>`<button class="btn ghost" data-src="${x.id}" style="width:100%;justify-content:flex-start;margin:3px 0;text-align:left">${esc(x.title)} <span class="dur">${fmt(x.duration)}</span>${x.lyrics.trim()?' <span class="chip">tiene letra</span>':""}</button>`).join("")||'<div class="empty">Ninguna pista coincide.</div>';
       sh.querySelectorAll("[data-src]").forEach(b=>b.onclick=async()=>{const src=S.songs.get(b.dataset.src);const note=await mergeTrack(src,s);if(note==null)return;sh.hidden=true;editSong(s.id);toast("Versión añadida."+note)})};
@@ -1066,6 +1065,7 @@ async function renderSettings(){const v=$("view");const p=S.prefs;let est="";try
   <div class="stack" style="background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px">
     <h2>En el escenario</h2>
     <label class="check"><input type="checkbox" id="pAuto" ${p.autostart?"checked":""}> Al tocar una canción, arrancar la pista enseguida</label>
+    <div class="f"><span>Desfile de la letra en el escenario</span><div class="seg" role="group" aria-label="Desfile de la letra"><button data-smode="fixed" aria-pressed="${p.scrollMode!=="sync"}">Velocidad fija</button><button data-smode="sync" aria-pressed="${p.scrollMode==="sync"}">Sincronizado con la pista</button></div><span class="sub">Con velocidad fija el texto baja siempre al mismo ritmo (el de DESFILE). Sincronizado hace que llegue al final justo cuando acaba la pista.</span></div>
     <label class="check"><input type="checkbox" id="pAdv" ${p.autoadvance?"checked":""}> Al terminar una pista, pasar sola a la siguiente (con 5 segundos de cuenta atrás)</label>
     <div class="grid2"><label class="f"><span>Tamaño de texto para canciones nuevas: <b id="pfv">${p.defFont}</b></span><input type="range" id="pFont" min="24" max="140" step="2" value="${p.defFont}"></label>
     <label class="f"><span>Velocidad fija para canciones nuevas: <b id="psv">${p.defSpeed}</b></span><input type="range" id="pSpeed" min="4" max="160" value="${p.defSpeed}"></label></div>
@@ -1088,6 +1088,7 @@ async function renderSettings(){const v=$("view");const p=S.prefs;let est="";try
   $("impSP").onchange=e=>{const f=[...e.target.files];if(f.length)importSingerPro(f)};
   $("pAuto").onchange=e=>{p.autostart=e.target.checked;savePrefs()};
   $("pAdv").onchange=e=>{p.autoadvance=e.target.checked;savePrefs()};
+  v.querySelectorAll("[data-smode]").forEach(b=>b.onclick=()=>{p.scrollMode=b.dataset.smode;savePrefs();v.querySelectorAll("[data-smode]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));toast(p.scrollMode==="sync"?"Desfile sincronizado con la pista":"Desfile a velocidad fija")});
   $("pFont").oninput=e=>{p.defFont=+e.target.value;$("pfv").textContent=p.defFont;savePrefs()};
   $("pSpeed").oninput=e=>{p.defSpeed=+e.target.value;$("psv").textContent=p.defSpeed;savePrefs()};
   const bkData=()=>JSON.stringify({app:"atril-show",version:1,date:new Date().toISOString(),songs:[...S.songs.values()].map(s=>Object.assign({},s,{hasAudio:false,duration:s.duration})),setlists:S.sets});
@@ -1186,7 +1187,8 @@ async function applySemi(semi){const r=rate();G.audio.playbackRate=r;const eff=s
 async function setSemi(semi){semi=Math.max(-6,Math.min(6,semi));G.semi=semi;const ok=await applySemi(semi);if(!ok){G.semi=0;toast("Esta tablet no permite cambiar el tono")}G.cur=G.semi;updateCtl()}
 function tonoCleanup(){try{if(!db)return;const tx=db.transaction("audio","readwrite"),os=tx.objectStore("audio");const r=os.getAllKeys();r.onsuccess=()=>{(r.result||[]).forEach(k=>{if(typeof k==="string"&&k.startsWith("key:"))os.delete(k)})}}catch(e){}}
 function hasTrack(){return!!(G.song&&G.url)}
-function syncOn(){return G.song&&G.song.mode==="sync"&&hasTrack()&&aD()>0}
+const syncPref=()=>S.prefs.scrollMode==="sync";
+function syncOn(){return G.song&&syncPref()&&hasTrack()&&aD()>0}
 function now(){return hasTrack()?aT():G.clock}
 function base(){const s=G.song,d=aD()||s.duration||0,tail=Math.min(6,d*0.05);const span=Math.max(1,d-s.delay-tail);const p=Math.min(1,Math.max(0,(aT()-s.delay)/span));return p*endScroll()}
 
@@ -1196,7 +1198,7 @@ async function openStage(ids,i,name,st){if(!ids.length)return;G.ids=ids;G.name=n
 async function loadSong(i,autoplay){clearAdv();$("endcard").hidden=true;G.audio.pause();if(G.url){URL.revokeObjectURL(G.url);G.url=null}
   G.i=Math.max(0,Math.min(G.ids.length-1,i));const s=S.songs.get(G.ids[G.i]);G.song=s;curSong=s;G.src=null;G.pf=1;G.semi=0;G.cur=0;G.pos=0;G.offset=0;G.clock=0;G.running=false;
   lyricsEl.style.fontSize=s.font+"px";lyricsEl.innerHTML=lyricsHTML(s);scroller.scrollTop=0;
-  $("stPos").innerHTML=esc(G.ids.length>1?`${G.i+1}/${G.ids.length} · ${G.name}`:G.name)+"<br><small class=\"st-ctx\">"+esc(ctxTxt())+"</small>";
+  $("stPos").innerHTML=esc(G.ids.length>1?`${G.i+1}/${G.ids.length} · ${G.name}`:G.name)+"<br><small class=\"st-ctx\">"+esc(ctxTxt())+"</small>";updateCtl();
   const nx=S.songs.get(G.ids[G.i+1]);$("stNext").innerHTML=nx?`Siguiente: <b>${esc(nx.title)}</b>`:(G.ids.length>1?"Última canción":"");
   G.alt=altFor(G.set,s);if(s.hasAudio||G.alt){const blob=await get("audio",G.alt?"alt:"+G.alt.id:s.id);if(blob){G.src=blob;const use=blob;G.url=URL.createObjectURL(use);G.audio.src=G.url;await setSemi(keyIn(G.set,s))}else stageMsg(`La pista de esta canción no está guardada en la tablet${G.alt?" (versión "+esc(G.alt.name)+")":""}. Ábrela en Canciones y vuelve a pulsar “Cambiar pista”.`)}
   else{G.audio.removeAttribute("src");G.audio.load()}
@@ -1223,8 +1225,8 @@ function tick(t){const dt=Math.min(0.1,(t-G.last)/1000);G.last=t;
   G.raf=requestAnimationFrame(tick)}
 
 function updateCtl(){const s=G.song;if(!s)return;document.querySelectorAll("[data-boostv]").forEach(x=>x.textContent=(S.prefs.boost||100)+"%");$("tempoGroup").style.opacity=G.url?1:.4;$("pVal").textContent=tempoIn(G.set,s)+"%";$("keyGroup").style.opacity=G.url?1:.4;$("kVal").textContent=semiTxt(G.semi);$("kSave").hidden=!G.url||G.semi===keyIn(G.set,s)||G.cur!==G.semi;const rh=!!S.prefs.rehearse;$("rehRow").hidden=!rh;$("stReh").innerHTML=rh?"🎯 <small>ENSAYO ON</small>":"🎯 <small>ENSAYO</small>";$("stReh").style.borderColor=rh?"var(--cue)":"";$("stPlay").textContent=isPlaying()?"❚❚":"▶";$("fVal").textContent=s.font;$("sVal").textContent=s.speed;
-  const has=!!G.url;const sync=s.mode==="sync"&&has;$("speedGroup").style.opacity=sync?.4:1;
-  $("stSync").innerHTML=has?(s.mode==="sync"?"🔗 <small>SINCRONIZADO</small>":"⏱ <small>VELOC. FIJA</small>"):"<small>SIN PISTA</small>";
+  const has=!!G.url;const sync=syncPref()&&has;$("speedGroup").style.opacity=sync?.4:1;
+  $("stSync").hidden=true;$("tempoGroup").hidden=!rh;$("keyGroup").hidden=!rh;const cx=document.querySelector("#stPos .st-ctx");if(cx)cx.hidden=!!G.set&&!rh;
   $("tMode").textContent=has?((G.alt?G.alt.name+" · ":"")+(tempoIn(G.set,s)!==100?`Tempo ${tempoIn(G.set,s)}% `:"")+(G.semi?`Tono ${semiTxt(G.semi)}`:"")):"Solo letra"}
 let saveT;function persist(msg){clearTimeout(saveT);saveT=setTimeout(()=>{saveSong(G.song);if(msg)toast(msg)},600)}
 

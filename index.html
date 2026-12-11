@@ -188,7 +188,7 @@ body{font-size:21px}
       <button class="sbtn" id="stBack" aria-label="Volver al principio">↺</button>
       <button class="sbtn main" id="stPlay" aria-label="Reproducir o pausar">▶</button>
       <button class="sbtn" id="stNextBtn" aria-label="Canción siguiente">⏭</button>
-      <div class="st-group"><small>&nbsp;TEXTO</small><button class="sbtn" id="fMinus" aria-label="Texto más pequeño">A−</button><span class="st-val" id="fVal"></span><button class="sbtn" id="fPlus" aria-label="Texto más grande">A+</button></div>
+      <div class="st-group" id="fontGroup"><small>&nbsp;TEXTO</small><button class="sbtn" id="fMinus" aria-label="Texto más pequeño">A−</button><span class="st-val" id="fVal"></span><button class="sbtn" id="fPlus" aria-label="Texto más grande">A+</button></div>
       <div class="st-group" id="speedGroup"><small>&nbsp;DESFILE</small><button class="sbtn" id="sMinus" aria-label="Más lento">−</button><span class="st-val" id="sVal"></span><button class="sbtn" id="sPlus" aria-label="Más rápido">+</button></div>
       <div class="st-group" id="boostGroup"><small>&nbsp;AMPLI</small><button class="sbtn" id="bMinus" aria-label="Menos amplificación">−</button><span class="st-val" data-boostv style="min-width:52px">100%</span><button class="sbtn" id="bPlus" aria-label="Más amplificación">+</button></div>
       <div class="st-group" id="tempoGroup"><small>&nbsp;VELOC. PISTA</small><button class="sbtn" id="pMinus" aria-label="Pista más lenta">−</button><button class="st-val st-reset" id="pVal" aria-label="Volver la velocidad al 100 %">100%</button><button class="sbtn" id="pPlus" aria-label="Pista más rápida">+</button></div>
@@ -1226,7 +1226,7 @@ function tick(t){const dt=Math.min(0.1,(t-G.last)/1000);G.last=t;
 
 function updateCtl(){const s=G.song;if(!s)return;document.querySelectorAll("[data-boostv]").forEach(x=>x.textContent=(S.prefs.boost||100)+"%");$("tempoGroup").style.opacity=G.url?1:.4;$("pVal").textContent=tempoIn(G.set,s)+"%";$("keyGroup").style.opacity=G.url?1:.4;$("kVal").textContent=semiTxt(G.semi);$("kSave").hidden=!G.url||G.semi===keyIn(G.set,s)||G.cur!==G.semi;const rh=!!S.prefs.rehearse;$("rehRow").hidden=!rh;$("stReh").innerHTML=rh?"🎯 <small>ENSAYO ON</small>":"🎯 <small>ENSAYO</small>";$("stReh").style.borderColor=rh?"var(--cue)":"";$("stPlay").textContent=isPlaying()?"❚❚":"▶";$("fVal").textContent=s.font;$("sVal").textContent=s.speed;
   const has=!!G.url;const sync=syncPref()&&has;$("speedGroup").style.opacity=sync?.4:1;
-  $("stSync").hidden=true;$("tempoGroup").hidden=!rh;$("keyGroup").hidden=!rh;const cx=document.querySelector("#stPos .st-ctx");if(cx)cx.hidden=!!G.set&&!rh;
+  $("stSync").hidden=true;$("tempoGroup").hidden=!rh;$("keyGroup").hidden=!rh;$("fontGroup").hidden=!rh;$("speedGroup").hidden=!rh;const cx=document.querySelector("#stPos .st-ctx");if(cx)cx.hidden=!!G.set&&!rh;
   $("tMode").textContent=has?((G.alt?G.alt.name+" · ":"")+(tempoIn(G.set,s)!==100?`Tempo ${tempoIn(G.set,s)}% `:"")+(G.semi?`Tono ${semiTxt(G.semi)}`:"")):"Solo letra"}
 let saveT;function persist(msg){clearTimeout(saveT);saveT=setTimeout(()=>{saveSong(G.song);if(msg)toast(msg)},600)}
 

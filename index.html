@@ -96,6 +96,18 @@ input[type=range]{width:100%;accent-color:var(--cue);height:32px}
 .sheet-body{overflow:auto;padding:8px 16px}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:600;z-index:60;max-width:90%;text-align:center}
 
+.v-m{color:#62b6ff}.v-f{color:#e79bff}.v-d{color:#5fe08a}.v-t{color:#ff7d72}.v-w{color:#fff}
+.vc-pal{display:flex;gap:8px;width:100%;flex-wrap:wrap}
+.vc-pal .btn{flex:1;min-width:104px;gap:8px}
+.vc-pal .btn i{width:20px;height:20px;border-radius:50%;background:currentColor;flex:none}
+.vc-pal .btn[aria-pressed="true"]{outline:3px solid var(--fg);outline-offset:-3px}
+.vc-body{background:#000;color:#fff;font-family:var(--f-stage);font-weight:700;font-size:26px;line-height:1.25}
+.vc-line{display:block;width:100%;background:none;border:0;border-radius:8px;text-align:left;padding:8px 4px;min-height:48px;overflow-wrap:anywhere}
+.vc-line .sec{color:var(--cue);font-size:.7em;letter-spacing:.08em}
+.vc-gap{height:22px}
+.emo{display:flex;flex-wrap:wrap;gap:6px}
+.emo .btn{min-width:52px;padding:0 8px;font-size:24px}
+
 /* ---------- ESCENARIO ---------- */
 #stage{position:fixed;inset:0;background:#000;color:#fff;z-index:40;display:flex;flex-direction:column}
 #scroller{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none}
@@ -843,6 +855,26 @@ function renderLibrary(){const v=$("view");const q=norm(S.query);let lf=S.libFil
   v.querySelectorAll("[data-play]").forEach(b=>b.onclick=()=>openStage([b.dataset.play],0,"Desde Canciones"));
 }
 
+/* Pintar voces: se elige un color y se tocan las líneas (o estrofas enteras) */
+function openVoices(s,onChange){const sh=$("sheet");let mark=VOICES[0][0],whole=false;const lines=s.lyrics.replace(/\r/g,"").split("\n");
+  const markOf=l=>{const m=l.trim().match(VOICE_RE);return m&&l.trim().startsWith(m[1])?m[1]:""};
+  const setMark=(i,m)=>{const clean=stripVoice(lines[i]).trimStart();lines[i]=m==="⚪"&&!isSecLine(clean.trim())?clean:(m?m+" ":"")+clean};
+  const block=i=>{let a=i,b=i;while(a>0&&lines[a-1].trim())a--;while(b<lines.length-1&&lines[b+1].trim())b++;
+    const all=[];for(let k=a;k<=b;k++)all.push(k);const mixed=all.some(k=>/[a-záéíóúñ]/.test(lines[k]));
+    return all.filter(k=>k===i||!isSecLine(lines[k].trim())||(!mixed&&!lines[k].trim().startsWith("[")))};
+  sh.innerHTML=`<div class="sheet"><div class="sheet-in" style="max-height:96%"><div class="sheet-head"><h2 style="flex:1;min-width:0">Colores por voz</h2><button class="btn cue" id="vcDone">Hecho</button>
+    <div class="vc-pal" role="group" aria-label="Color">${VOICES.concat([["⚪","w","Blanco"]]).map(([m,c,n])=>`<button class="btn" data-vc="${m}"><i class="v-${c}"></i><span>${n}</span></button>`).join("")}</div>
+    <div class="seg" role="group" aria-label="Qué se pinta" style="width:100%"><button data-vw="0">Pintar línea</button><button data-vw="1">Pintar estrofa entera</button></div>
+    <div class="sub">Elige un color y toca la letra. Si tocas otra vez con el mismo color, se quita.</div></div>
+    <div class="sheet-body vc-body" data-noi18n>${lines.map((l,i)=>l.trim()?`<button class="vc-line" data-vl="${i}"></button>`:'<div class="vc-gap"></div>').join("")}</div></div></div>`;
+  const pal=()=>{sh.querySelectorAll("[data-vc]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.vc===mark)));sh.querySelectorAll("[data-vw]").forEach(b=>b.setAttribute("aria-pressed",String((b.dataset.vw==="1")===whole)))};
+  const draw=i=>{sh.querySelector(`[data-vl="${i}"]`).innerHTML=lineHTML(lines[i])};
+  lines.forEach((l,i)=>{if(l.trim())draw(i)});pal();sh.hidden=false;
+  sh.querySelectorAll("[data-vc]").forEach(b=>b.onclick=()=>{mark=b.dataset.vc;pal()});
+  sh.querySelectorAll("[data-vw]").forEach(b=>b.onclick=()=>{whole=b.dataset.vw==="1";pal()});
+  sh.querySelectorAll("[data-vl]").forEach(b=>b.onclick=()=>{const i=+b.dataset.vl;const m=markOf(lines[i])===mark?"":mark;(whole?block(i):[i]).forEach(k=>{setMark(k,m);draw(k)});onChange(lines.join("\n"))});
+  $("vcDone").onclick=()=>{sh.hidden=true;sh.innerHTML=""}}
+
 function editSong(id,from){const s=S.songs.get(id);if(!s)return;if(from!==undefined)S.editFrom=from;const EF=S.editFrom&&S.sets.find(x=>x.id===S.editFrom.set);if(!EF)S.editFrom=null;S.tab=EF?"sets":"songs";const v=$("view");window.scrollTo(0,0);
   document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-current",String(b.dataset.tab===S.tab)));
   v.innerHTML=`<div class="stack">
@@ -850,6 +882,9 @@ function editSong(id,from){const s=S.songs.get(id);if(!s)return;if(from!==undefi
   <div class="row"><label class="f" style="width:90px"><span>Nº</span><input class="input" id="eNum" value="${esc(s.num)}" inputmode="numeric"></label><label class="f" style="flex:1;min-width:200px"><span>Título</span><input class="input" id="eTitle" value="${esc(s.title)}"></label></div>
   ${!s.lyrics.trim()&&s.hasAudio?`<div class="stack" style="background:var(--panel);border:1px solid var(--cue);border-radius:12px;padding:14px;gap:8px"><b>¿Esta pista es de una canción que ya tiene la letra en Atril?</b><div class="sub">Busca la letra y esta pista quedará unida a ella como otra versión. En los repertorios donde esté esta pista sonará con esa letra.</div><button class="btn cue" id="eFindLyr" style="align-self:flex-start">🔍 Buscar la letra en Atril</button></div>`:""}
   <label class="f"><span>Letra. Las líneas en MAYÚSCULAS o entre [corchetes] se ven como marcas de sección (INTRO, [ESTRIBILLO]).</span><textarea class="ta" id="eLyrics" placeholder="Pega aquí la letra">${esc(s.lyrics)}</textarea></label>
+  <div class="stack" style="gap:10px"><div class="row"><button class="btn cue" id="eVoices">🎨 Colores por voz</button><span class="sub" style="flex:1;min-width:220px">Elige un color para cada voz y toca las líneas que canta.</span></div>
+    <div class="sub">Emoticonos: toca en la letra el sitio donde lo quieres y pulsa uno. También valen los del teclado de la tablet. Los círculos 🔵 🟣 🟢 🔴 cambian el color del texto que va detrás en esa línea; ⚪ vuelve al blanco.</div>
+    <div class="emo" role="group" aria-label="Emoticonos">${["🔵","🟣","🟢","🔴","⚪","👨","👩","👫","👥","🎤","🎸","🎹","🎷","🥁","👏","💃","❤️","⚠️","🤫"].map(x=>`<button class="btn" data-emo="${x}">${x}</button>`).join("")}</div></div>
   <div class="stack" style="background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px">
     <h2>Pista</h2>
     <div class="row"><span id="aName" style="flex:1;min-width:0">${s.hasAudio?`${esc(s.audioName)} · ${fmt(s.duration)}`:'<span class="sub">Sin pista enlazada</span>'}</span>
@@ -885,12 +920,15 @@ function editSong(id,from){const s=S.songs.get(id);if(!s)return;if(from!==undefi
   $("eNum").oninput=e=>{s.num=e.target.value.trim();save()};
   $("eTitle").oninput=e=>{s.title=e.target.value||"Sin título";save()};
   $("eLyrics").oninput=e=>{s.lyrics=e.target.value;save()};
+  const ta=$("eLyrics");let taUsed=false;ta.onfocus=()=>{taUsed=true};
+  v.querySelectorAll("[data-emo]").forEach(b=>{b.onpointerdown=e=>e.preventDefault();b.onclick=()=>{if(!taUsed){toast("Toca primero en la letra el sitio donde lo quieres");return}ta.setRangeText(b.dataset.emo,ta.selectionStart,ta.selectionEnd,"end");s.lyrics=ta.value;save()}});
+  $("eVoices").onclick=()=>{if(!s.lyrics.trim()){toast("Esta canción todavía no tiene letra");return}openVoices(s,t=>{s.lyrics=t;ta.value=t;save()})};
   const setT=t=>{s.tempo=Math.max(70,Math.min(130,t));$("tempoV").textContent=s.tempo+"%";save()};$("eTempoM").onclick=()=>setT((s.tempo||100)-1);$("eTempoP").onclick=()=>setT((s.tempo||100)+1);$("eTempo0").onclick=()=>setT(100);
   const setG=g=>{s.gain=Math.max(-20,Math.min(9,g));$("gainV").textContent=(s.gain>0?"+":"")+s.gain+" dB";save()};$("eGainM").onclick=()=>setG((s.gain||0)-1);$("eGainP").onclick=()=>setG((s.gain||0)+1);$("eGain0").onclick=()=>setG(0);
   const setKey=k=>{s.key=Math.max(-6,Math.min(6,k));$("keyV").textContent=semiTxt(s.key);save()};$("eKeyM").onclick=()=>setKey((s.key||0)-1);$("eKeyP").onclick=()=>setKey((s.key||0)+1);$("eKey0").onclick=()=>setKey(0);
   if($("ovClear"))armConfirm($("ovClear"),"¿Seguro? Pulsa otra vez",async()=>{for(const st of S.sets){let ch=false;if(st.keyFor&&st.keyFor[s.id]!=null){delete st.keyFor[s.id];ch=true}if(st.tempoFor&&st.tempoFor[s.id]!=null){delete st.tempoFor[s.id];ch=true}if(ch)await saveSet(st)}await saveSong(s);toast("Ahora todos los repertorios usan el tono y la velocidad de la canción");const y=window.scrollY;editSong(s.id);requestAnimationFrame(()=>window.scrollTo(0,y))});
   const stepper=(p,k,out,min,max,st,def)=>{const set=x=>{s[k]=Math.max(min,Math.min(max,x));$(out).textContent=s[k];save()};$(p+"M").onclick=()=>set((+s[k]||0)-st);$(p+"P").onclick=()=>set((+s[k]||0)+st);$(p+"0").onclick=()=>set(def)};
-  stepper("eFont","font","fontV",24,140,2,S.prefs.defFont);stepper("eSpeed","speed","speedV",4,160,1,S.prefs.defSpeed);stepper("eDelay","delay","delayV",0,90,1,0);
+  stepper("eFont","font","fontV",24,140,2,S.prefs.defFont);stepper("eSpeed","speed","speedV",4,160,1,S.prefs.defSpeed);stepper("eDelay","delay","delayV",0,120,1,0);
   $("eAudio").onchange=async e=>{const f=e.target.files[0];if(!f)return;if(!isAudio(f)){toast("Ese archivo no es de audio");return}toast("Guardando pista…");await attachAudio(s,f);editSong(s.id);toast("Pista enlazada")};
   $("eAltLib").onclick=()=>{const sh=$("sheet");let q="";const draw=()=>{const tr=sortedSongs().filter(x=>x.hasAudio&&x.id!==s.id&&(!q||fz(q,x.title)>0));sh.querySelector(".sheet-body").innerHTML=tr.map(x=>`<button class="btn ghost" data-src="${x.id}" style="width:100%;justify-content:flex-start;margin:3px 0;text-align:left">${esc(x.title)} <span class="dur">${fmt(x.duration)}</span>${x.lyrics.trim()?' <span class="chip">tiene letra</span>':""}</button>`).join("")||'<div class="empty">Ninguna pista coincide.</div>';
       sh.querySelectorAll("[data-src]").forEach(b=>b.onclick=async()=>{const src=S.songs.get(b.dataset.src);const note=await mergeTrack(src,s);if(note==null)return;sh.hidden=true;editSong(s.id);toast("Versión añadida."+note)})};
@@ -1145,11 +1183,22 @@ const G={pf:1,semi:0,src:null,buf:null,ids:[],i:0,name:"",song:null,audio:new Au
 G.audio.preload="auto";
 const scroller=$("scroller"),lyricsEl=$("lyrics"),stage=$("stage");
 
+/* Colores por voz: el color va escrito en la propia letra con un círculo (🔵 🟣 🟢 🔴). Vale desde el círculo hasta el
+   siguiente o hasta el final de la línea; ⚪ vuelve al blanco. Así viaja en la copia de seguridad como un texto normal. */
+const VOICES=[["🔵","m","Hombre"],["🟣","f","Mujer"],["🟢","d","A dúo"],["🔴","t","Tres voces"]];
+const VOICE_CLS=Object.fromEntries(VOICES.map(([mark,cls])=>[mark,"v-"+cls]));
+const VOICE_RE=/([🔵🟣🟢🔴⚪])\uFE0F?/u;
+const hasVoice=l=>VOICE_RE.test(l);
+const stripVoice=l=>l.split(new RegExp(VOICE_RE.source+" ?","u")).filter((x,i)=>i%2===0).join("");
+const isSecLine=l=>!hasVoice(l)&&(/^\[.*\]$/.test(l)||(l.length<=28&&/[A-ZÁÉÍÓÚÑ]/.test(l)&&l===l.toUpperCase()&&!/[a-záéíóúñ]/.test(l)));
+function voiceHTML(raw){const p=raw.split(VOICE_RE);let out=esc(p[0]),prev=p[0];
+  for(let i=1;i<p.length;i+=2){let x=p[i+1];if(!prev||/\s$/.test(prev))x=x.replace(/^ /,"");const c=VOICE_CLS[p[i]];out+=c?`<span class="${c}">${esc(x)}</span>`:esc(x);if(x)prev=x}
+  return out}
+function lineHTML(raw){const l=raw.trim();if(!l||!stripVoice(l).trim())return'<span class="gap"></span>';
+  return isSecLine(l)?`<span class="sec">${esc(l.replace(/^\[|\]$/g,"").toUpperCase())}</span>`:`<span class="ln">${voiceHTML(raw)}</span>`}
 function lyricsHTML(s){const lines=String(s.lyrics||"").replace(/\r/g,"").split("\n");
   let h=`<div class="st">${esc((s.title||"").toUpperCase())}</div>`;
-  for(const raw of lines){const l=raw.trim();if(!l){h+='<span class="gap"></span>';continue}
-    const isSec=/^\[.*\]$/.test(l)||(l.length<=28&&/[A-ZÁÉÍÓÚÑ]/.test(l)&&l===l.toUpperCase()&&!/[a-záéíóúñ]/.test(l));
-    h+=isSec?`<span class="sec">${esc(l.replace(/^\[|\]$/g,"").toUpperCase())}</span>`:`<span class="ln">${esc(raw)}</span>`}
+  for(const raw of lines)h+=lineHTML(raw);
   if(!lines.join("").trim())h+='<span class="ln" style="color:#777">Esta canción todavía no tiene letra.</span>';
   return h}
 function guideY(){return scroller.clientHeight*0.30}

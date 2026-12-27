@@ -202,7 +202,7 @@ body{font-size:21px}
       <button class="sbtn" id="stNextBtn" aria-label="Canción siguiente">⏭</button>
       <div class="st-group" id="fontGroup"><small>&nbsp;TEXTO</small><button class="sbtn" id="fMinus" aria-label="Texto más pequeño">A−</button><span class="st-val" id="fVal"></span><button class="sbtn" id="fPlus" aria-label="Texto más grande">A+</button></div>
       <div class="st-group" id="speedGroup"><small>&nbsp;DESFILE</small><button class="sbtn" id="sMinus" aria-label="Más lento">−</button><span class="st-val" id="sVal"></span><button class="sbtn" id="sPlus" aria-label="Más rápido">+</button></div>
-      <div class="st-group" id="boostGroup"><small>&nbsp;AMPLI</small><button class="sbtn" id="bMinus" aria-label="Menos amplificación">−</button><span class="st-val" data-boostv style="min-width:52px">100%</span><button class="sbtn" id="bPlus" aria-label="Más amplificación">+</button></div>
+      <div class="st-group" id="boostGroup"><small>&nbsp;AMPLI</small><button class="sbtn" id="bMinus" aria-label="Menos amplificación">−</button><span class="st-val" data-boostv style="min-width:52px">100%</span><button class="sbtn" id="bPlus" aria-label="Más amplificación">+</button><button class="sbtn" id="bSave" hidden aria-label="Guardar este ampli para esta pista">Guardar</button></div>
       <div class="st-group" id="tempoGroup"><small>&nbsp;VELOC. PISTA</small><button class="sbtn" id="pMinus" aria-label="Pista más lenta">−</button><button class="st-val st-reset" id="pVal" aria-label="Volver la velocidad al 100 %">100%</button><button class="sbtn" id="pPlus" aria-label="Pista más rápida">+</button></div>
       <div class="st-group" id="keyGroup"><small>&nbsp;TONO</small><button class="sbtn" id="kMinus" aria-label="Bajar medio tono">♭−</button><button class="st-val st-reset" id="kVal" aria-label="Volver al tono original">0</button><button class="sbtn" id="kPlus" aria-label="Subir medio tono">♯+</button><button class="sbtn" id="kSave" hidden aria-label="Guardar este tono">Guardar</button></div>
       <button class="sbtn" id="stSync" aria-label="Cambiar modo de desfile"></button>
@@ -810,7 +810,7 @@ function pickSongs(st){const sh=$("sheet");const chosen=new Set();S.query="";
 }
 
 /* ---------- Biblioteca ---------- */
-async function mergeTrack(src,s){const blob=await get("audio",src.id);if(!blob){toast("Esa pista no está guardada");return null}const a={id:uid(),name:src.title,file:src.audioName,duration:src.duration};await put("audio","alt:"+a.id,blob);s.alts=(s.alts||[]).concat(a);
+async function mergeTrack(src,s){const blob=await get("audio",src.id);if(!blob){toast("Esa pista no está guardada");return null}const a={id:uid(),name:src.title,file:src.audioName,duration:src.duration};if(src.ampli!=null)a.ampli=src.ampli;await put("audio","alt:"+a.id,blob);s.alts=(s.alts||[]).concat(a);
   let note="";if(!src.lyrics.trim()){for(const st of S.sets){if(st.songIds.includes(src.id)){st.songIds=st.songIds.map(x=>x===src.id?s.id:x).filter((x,i,arr)=>arr.indexOf(x)===i);st.trackFor=st.trackFor||{};st.trackFor[s.id]=a.id;await saveSet(st)}}S.songs.delete(src.id);await del("songs",src.id);await del("audio",src.id);note=" La pista suelta se ha quitado de la lista; en sus repertorios queda esta canción con esa versión."}
   await saveSong(s);return note}
 /* botón «Listo» para cerrar el teclado; mientras se escribe, las barras deslizantes no reaccionan a toques */
@@ -1112,6 +1112,7 @@ async function renderSettings(){const v=$("view");const p=S.prefs;let est="";try
     <label class="check"><input type="checkbox" id="pAuto" ${p.autostart?"checked":""}> Al tocar una canción, arrancar la pista enseguida</label>
     <div class="f"><span>Desfile de la letra en el escenario</span><div class="seg" role="group" aria-label="Desfile de la letra"><button data-smode="fixed" aria-pressed="${p.scrollMode!=="sync"}">Velocidad fija</button><button data-smode="sync" aria-pressed="${p.scrollMode==="sync"}">Sincronizado con la pista</button></div><span class="sub">Con velocidad fija el texto baja siempre al mismo ritmo (el de DESFILE). Sincronizado hace que llegue al final justo cuando acaba la pista.</span></div>
     <label class="check"><input type="checkbox" id="pAdv" ${p.autoadvance?"checked":""}> Al terminar una pista, pasar sola a la siguiente (con 5 segundos de cuenta atrás)</label>
+    <div class="f"><span>AMPLI general: <b id="pbv">${boostGen()}%</b></span><div class="row" style="gap:8px"><button class="btn" id="pBoostM" aria-label="Bajar el ampli general" style="min-width:76px;font-size:28px">−</button><button class="btn" id="pBoostP" aria-label="Subir el ampli general" style="min-width:76px;font-size:28px">+</button><button class="btn ghost" id="pBoost0">Original (100%)</button></div><span class="sub">Lo usan las pistas que no tienen un AMPLI propio. Para dejar uno fijo en una sola pista, ábrela en el escenario, activa ENSAYO, ajusta AMPLI y pulsa «Guardar».</span></div>
     <div class="grid2"><label class="f"><span>Tamaño de texto para canciones nuevas: <b id="pfv">${p.defFont}</b></span><input type="range" id="pFont" min="24" max="140" step="2" value="${p.defFont}"></label>
     <label class="f"><span>Velocidad fija para canciones nuevas: <b id="psv">${p.defSpeed}</b></span><input type="range" id="pSpeed" min="4" max="160" value="${p.defSpeed}"></label></div>
     <div class="note"><b>Pedal o teclado Bluetooth:</b> Espacio o Intro para reproducir/pausar, flecha derecha o Av Pág para la siguiente canción, flecha izquierda o Re Pág para la anterior, flechas arriba y abajo para la velocidad.</div>
@@ -1134,6 +1135,7 @@ async function renderSettings(){const v=$("view");const p=S.prefs;let est="";try
   $("pAuto").onchange=e=>{p.autostart=e.target.checked;savePrefs()};
   $("pAdv").onchange=e=>{p.autoadvance=e.target.checked;savePrefs()};
   v.querySelectorAll("[data-smode]").forEach(b=>b.onclick=()=>{p.scrollMode=b.dataset.smode;savePrefs();v.querySelectorAll("[data-smode]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));toast(p.scrollMode==="sync"?"Desfile sincronizado con la pista":"Desfile a velocidad fija")});
+  const setGen=x=>{p.boost=Math.max(25,Math.min(600,x));$("pbv").textContent=p.boost+"%";savePrefs()};$("pBoostM").onclick=()=>setGen(boostGen()-25);$("pBoostP").onclick=()=>setGen(boostGen()+25);$("pBoost0").onclick=()=>setGen(100);
   $("pFont").oninput=e=>{p.defFont=+e.target.value;$("pfv").textContent=p.defFont;savePrefs()};
   $("pSpeed").oninput=e=>{p.defSpeed=+e.target.value;$("psv").textContent=p.defSpeed;savePrefs()};
   const bkData=()=>JSON.stringify({app:"atril-show",version:1,date:new Date().toISOString(),songs:[...S.songs.values()].map(s=>Object.assign({},s,{hasAudio:false,duration:s.duration})),setlists:S.sets});
@@ -1179,7 +1181,7 @@ A.audio.addEventListener("timeupdate",()=>{const d=A.audio.duration||0,c=A.audio
 A.audio.addEventListener("ended",()=>{if(A.i<A.ids.length-1)ambLoad(A.i+1,true);else ambRender()});
 A.audio.addEventListener("error",()=>{if(A.url)toast("No se puede reproducir esta pista; paso a la siguiente");if(A.i<A.ids.length-1)ambLoad(A.i+1,true)});
 /* ================= ESCENARIO ================= */
-const G={pf:1,semi:0,src:null,buf:null,ids:[],i:0,name:"",song:null,audio:new Audio(),url:null,pos:0,offset:0,hold:false,running:false,clock:0,last:0,raf:0,wake:null,adv:null,hideT:null};
+const G={pf:1,semi:0,boost:100,src:null,buf:null,ids:[],i:0,name:"",song:null,audio:new Audio(),url:null,pos:0,offset:0,hold:false,running:false,clock:0,last:0,raf:0,wake:null,adv:null,hideT:null};
 G.audio.preload="auto";
 const scroller=$("scroller"),lyricsEl=$("lyrics"),stage=$("stage");
 
@@ -1219,16 +1221,19 @@ let AC;function actx(){return AC||(AC=new(window.AudioContext||window.webkitAudi
 const T={ctx:null,src:null,node:null,on:false,ready:null,bus:null,lim:null,asrc:null};
 /* amplificador: ganancia por encima del 100 % con limitador para que no sature */
 let curSong=null;const songG=()=>Math.pow(10,((curSong&&curSong.gain)||0)/20);
-const boost=()=>((A.st&&stage.hidden)?1:Math.max(.25,Math.min(6,(S.prefs.boost||100)/100)))*songG();
-const dbTxt=v=>{const d=20*Math.log10(v/100);return v+"% (+"+d.toFixed(1).replace(".",",")+" dB)"};
+const boost=()=>((A.st&&stage.hidden)?1:Math.max(.25,Math.min(6,G.boost/100)))*songG();
+/* cada pista (o versión de pista) puede llevar su propio AMPLI guardado; si no lo tiene, usa el general de Ajustes */
+const boostGen=()=>S.prefs.boost||100;
+const boostIn=(s,alt)=>{const v=(alt||s).ampli;return v!=null?v:boostGen()};
+const dbTxt=v=>{const d=20*Math.log10(v/100);return v+"% ("+(d>0?"+":"")+d.toFixed(1).replace(".",",")+" dB)"};
 function busUpd(){if(T.bus)T.bus.gain.setTargetAtTime(boost(),T.ctx.currentTime,0.05)}
 function bus(){if(T.bus)return T.bus;const c=T.ctx=actx();T.bus=c.createGain();T.bus.gain.value=boost();T.lim=c.createDynamicsCompressor();
   T.lim.threshold.value=-1.5;T.lim.knee.value=0;T.lim.ratio.value=20;T.lim.attack.value=0.001;T.lim.release.value=0.12;T.bus.connect(T.lim);T.lim.connect(c.destination);return T.bus}
 function ambGraph(){if(T.asrc)return;bus();try{T.asrc=T.ctx.createMediaElementSource(A.audio);T.asrc.connect(T.bus)}catch(e){}}
 async function stageGraph(){if(T.src)return;bus();T.src=T.ctx.createMediaElementSource(G.audio);T.src.connect(T.bus)}
 function ctxGo(){if(T.ctx&&T.ctx.state!=="running")T.ctx.resume().catch(()=>{})}
-function setBoost(v){v=Math.max(25,Math.min(600,v));S.prefs.boost=v;savePrefs();if(v!==100){if(!stage.hidden&&G.url)stageGraph();if(A.st)ambGraph()}busUpd();ctxGo();
-  document.querySelectorAll("[data-boostv]").forEach(x=>x.textContent=v+"%");toast("Amplificador "+dbTxt(v)+(v>=300?". Vigila que no distorsione":""))}
+function setBoost(v){if(!G.url)return;v=Math.max(25,Math.min(600,v));G.boost=v;if(v!==100)stageGraph();busUpd();ctxGo();updateCtl();
+  toast("Amplificador "+dbTxt(v)+(v>=300?". Vigila que no distorsione":""))}
 function tonoInit(){if(T.ready)return T.ready;T.ready=(async()=>{await stageGraph();
   try{T.node=await SignalsmithStretch(T.ctx);T.node.connect(T.bus);T.node.schedule({active:true,semitones:0})}catch(e){T.node=null}return T})();return T.ready}
 /* velocidad de alta calidad: la pista se acelera o frena como un disco (cambia también el tono) y Signalsmith devuelve el tono al original (+ el cambio de tono elegido) */
@@ -1252,11 +1257,11 @@ async function openStage(ids,i,name,st){if(!ids.length)return;G.ret=null;G.retY=
   try{if(document.documentElement.requestFullscreen&&!document.fullscreenElement)await document.documentElement.requestFullscreen()}catch(e){}
   wakeOn();await loadSong(i,S.prefs.autostart);showCtl();cancelAnimationFrame(G.raf);G.last=performance.now();G.raf=requestAnimationFrame(tick)}
 async function loadSong(i,autoplay){clearAdv();$("endcard").hidden=true;G.audio.pause();if(G.url){URL.revokeObjectURL(G.url);G.url=null}
-  G.i=Math.max(0,Math.min(G.ids.length-1,i));const s=S.songs.get(G.ids[G.i]);G.song=s;curSong=s;busUpd();G.src=null;G.pf=1;G.semi=0;G.cur=0;G.pos=0;G.offset=0;G.clock=0;G.running=false;
+  G.i=Math.max(0,Math.min(G.ids.length-1,i));const s=S.songs.get(G.ids[G.i]);G.song=s;G.alt=altFor(G.set,s);G.boost=boostIn(s,G.alt);curSong=s;busUpd();G.src=null;G.pf=1;G.semi=0;G.cur=0;G.pos=0;G.offset=0;G.clock=0;G.running=false;
   lyricsEl.style.fontSize=s.font+"px";lyricsEl.innerHTML=lyricsHTML(s);scroller.scrollTop=0;
   $("stPos").innerHTML=esc(G.ids.length>1?`${G.i+1}/${G.ids.length} · ${G.name}`:G.name)+"<br><small class=\"st-ctx\">"+esc(ctxTxt())+"</small>";updateCtl();
   const nx=S.songs.get(G.ids[G.i+1]);$("stNext").innerHTML=nx?`Siguiente: <b>${esc(nx.title)}</b>`:(G.ids.length>1?"Última canción":"");
-  G.alt=altFor(G.set,s);if(s.hasAudio||G.alt){const blob=await get("audio",G.alt?"alt:"+G.alt.id:s.id);if(blob){G.src=blob;const use=blob;G.url=URL.createObjectURL(use);G.audio.src=G.url;await setSemi(keyIn(G.set,s))}else stageMsg(`La pista de esta canción no está guardada en la tablet${G.alt?" (versión "+esc(G.alt.name)+")":""}. Ábrela en Canciones y vuelve a pulsar “Cambiar pista”.`)}
+  if(s.hasAudio||G.alt){const blob=await get("audio",G.alt?"alt:"+G.alt.id:s.id);if(blob){G.src=blob;const use=blob;G.url=URL.createObjectURL(use);G.audio.src=G.url;await setSemi(keyIn(G.set,s))}else stageMsg(`La pista de esta canción no está guardada en la tablet${G.alt?" (versión "+esc(G.alt.name)+")":""}. Ábrela en Canciones y vuelve a pulsar “Cambiar pista”.`)}
   else{G.audio.removeAttribute("src");G.audio.load()}
   updateCtl();if(autoplay)play()}
 function play(){if(hasTrack()){if(T.ctx&&T.ctx.state!=="running")T.ctx.resume().catch(()=>{});G.audio.playbackRate=rate();G.audio.play().catch(()=>toast("Pulsa ▶ para empezar la pista"))}else G.running=true;updateCtl()}
@@ -1280,7 +1285,7 @@ function tick(t){const dt=Math.min(0.1,(t-G.last)/1000);G.last=t;
   }
   G.raf=requestAnimationFrame(tick)}
 
-function updateCtl(){const s=G.song;if(!s)return;document.querySelectorAll("[data-boostv]").forEach(x=>x.textContent=(S.prefs.boost||100)+"%");$("tempoGroup").style.opacity=G.url?1:.4;$("pVal").textContent=tempoIn(G.set,s)+"%";$("keyGroup").style.opacity=G.url?1:.4;$("kVal").textContent=semiTxt(G.semi);$("kSave").hidden=!G.url||G.semi===keyIn(G.set,s)||G.cur!==G.semi;const rh=!!S.prefs.rehearse;$("rehRow").hidden=!rh;$("stReh").innerHTML=rh?"🎯 <small>ENSAYO ON</small>":"🎯 <small>ENSAYO</small>";$("stReh").style.borderColor=rh?"var(--cue)":"";$("stPlay").textContent=isPlaying()?"❚❚":"▶";$("fVal").textContent=s.font;$("sVal").textContent=s.speed;
+function updateCtl(){const s=G.song;if(!s)return;document.querySelectorAll("[data-boostv]").forEach(x=>x.textContent=G.boost+"%");$("boostGroup").style.opacity=G.url?1:.4;$("bSave").hidden=!S.prefs.rehearse||!G.url||G.boost===boostIn(s,G.alt);$("tempoGroup").style.opacity=G.url?1:.4;$("pVal").textContent=tempoIn(G.set,s)+"%";$("keyGroup").style.opacity=G.url?1:.4;$("kVal").textContent=semiTxt(G.semi);$("kSave").hidden=!G.url||G.semi===keyIn(G.set,s)||G.cur!==G.semi;const rh=!!S.prefs.rehearse;$("rehRow").hidden=!rh;$("stReh").innerHTML=rh?"🎯 <small>ENSAYO ON</small>":"🎯 <small>ENSAYO</small>";$("stReh").style.borderColor=rh?"var(--cue)":"";$("stPlay").textContent=isPlaying()?"❚❚":"▶";$("fVal").textContent=s.font;$("sVal").textContent=s.speed;
   const has=!!G.url;const sync=syncPref()&&has;$("speedGroup").style.opacity=sync?.4:1;
   $("stSync").hidden=true;$("tempoGroup").hidden=!rh;$("keyGroup").hidden=!rh;$("fontGroup").hidden=!rh;$("speedGroup").hidden=!rh;const cx=document.querySelector("#stPos .st-ctx");if(cx)cx.hidden=!!G.set&&!rh;
   $("tMode").textContent=has?((G.alt?G.alt.name+" · ":"")+(tempoIn(G.set,s)!==100?`Tempo ${tempoIn(G.set,s)}% `:"")+(G.semi?`Tono ${semiTxt(G.semi)}`:"")):"Solo letra"}
@@ -1305,7 +1310,8 @@ const setSpeed=d=>{const s=G.song;s.speed=Math.max(4,Math.min(160,s.speed+d));up
 $("sMinus").onclick=()=>setSpeed(-2);$("sPlus").onclick=()=>setSpeed(2);
 $("stSync").onclick=()=>{const s=G.song;if(!G.url)return;s.mode=s.mode==="sync"?"fixed":"sync";G.pos=scroller.scrollTop;G.offset=syncOn()?G.pos-base():0;updateCtl();persist(s.mode==="sync"?"Desfile sincronizado con la pista":"Desfile a velocidad fija")};
 $("stExit").onclick=closeStage;
-$("bMinus").onclick=()=>setBoost((S.prefs.boost||100)-25);$("bPlus").onclick=()=>setBoost((S.prefs.boost||100)+25);
+$("bMinus").onclick=()=>setBoost(G.boost-25);$("bPlus").onclick=()=>setBoost(G.boost+25);
+$("bSave").onclick=async()=>{const s=G.song;(G.alt||s).ampli=G.boost;updateCtl();await saveSong(s);toast(`Ampli ${G.boost}% guardado solo para la pista de ${s.title}${G.alt?" ("+G.alt.name+")":""}`)};
 const setTempo=d=>{const s=G.song;if(!G.url)return;const v=Math.max(70,Math.min(130,tempoIn(G.set,s)+d));if(G.set){G.set.tempoFor=G.set.tempoFor||{};G.set.tempoFor[s.id]=v;const st=G.set;clearTimeout(saveT);saveT=setTimeout(()=>{saveSet(st);toast(`Velocidad ${v}% guardada solo en ${st.name}`)},600)}else{s.tempo=v;persist(`Velocidad ${v}% guardada en la canción (repertorios con velocidad propia no cambian)`)}applySemi(G.semi);updateCtl()};
 $("pMinus").onclick=()=>setTempo(-2);$("pVal").onclick=()=>{if(G.song&&G.url){const c=tempoIn(G.set,G.song);if(c!==100)setTempo(100-c)}};$("kVal").onclick=()=>{if(G.src&&G.semi!==0){setSemi(0);toast("Tono original. Pulsa «Guardar» si quieres dejarlo así")}};$("pPlus").onclick=()=>setTempo(2);
 $("kMinus").onclick=()=>{if(G.src)setSemi(G.semi-1)};$("kPlus").onclick=()=>{if(G.src)setSemi(G.semi+1)};

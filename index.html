@@ -732,17 +732,19 @@ function render(){document.querySelectorAll(".tab").forEach(b=>b.setAttribute("a
   if(S.tab==="sets")S.openSet?renderSet(S.openSet):renderSets();else if(S.tab==="songs")renderLibrary();else renderSettings()}
 
 /* ---------- Repertorios ---------- */
-function renderSets(){const v=$("view");const card=st=>{const d=setDuration(st);const amb=st.kind==="ambient";return`<button class="card" data-open="${st.id}"><h2>${amb?"🎵 ":""}${esc(st.name)}</h2><span class="meta">${st.songIds.length} ${amb?"pistas":"canciones"} · ${fmt(d.t)}${d.miss?` · ${d.miss} sin pista`:""}</span></button>`};
+function renderSets(){const v=$("view");const card=st=>{const d=setDuration(st);const amb=st.kind==="ambient";return`<button class="card" data-open="${st.id}"><h2>${amb?"🎵 ":""}${esc(st.name)}</h2><span class="meta">${st.songIds.length} ${amb?"pistas":"canciones"} · ${fmt(d.t)}${d.miss?` · ${d.miss} sin pista`:""}</span></button>`};const bases=S.sets.filter(st=>st.kind!=="ambient"&&st.songIds.length);
   v.innerHTML=`<div class="stack">
   <div class="row"><div><h1>Repertorios</h1><div class="sub">Cada repertorio solo apunta a canciones de tu biblioteca. Si cambias una letra, cambia en todos.</div></div></div>
   <div class="cards">${S.sets.filter(st=>st.kind!=="ambient").map(card).join("")}</div>
-  <form class="row" id="newSetF"><input class="input" id="newSetName" placeholder="Nombre del nuevo repertorio (p. ej. BODA)" style="flex:1;min-width:200px" maxlength="60"><button class="btn cue">Crear repertorio</button></form>
+  <form class="row" id="newSetF"><input class="input" id="newSetName" placeholder="Nombre del nuevo repertorio (p. ej. BODA)" style="flex:1;min-width:200px" maxlength="60"><button class="btn cue">Crear repertorio</button>${bases.length?`<label class="f" style="flex-basis:100%"><span>Empezar con</span><select class="input" id="newSetFrom" style="min-height:60px;pointer-events:auto"><option value="">Repertorio vacío</option>${bases.map(st=>`<option value="${st.id}">Las canciones de ${esc(st.name)} (${st.songIds.length})</option>`).join("")}</select></label>`:""}</form>
   <div style="margin-top:22px;border-top:1px solid var(--line);padding-top:18px"><h1>Música ambiente</h1><div class="sub">Listas para que suene música sin letra: baile, cena tranquila, canciones en francés… Una misma pista puede estar en varias listas.</div></div>
   <div class="cards">${S.sets.filter(st=>st.kind==="ambient").map(card).join("")}</div>
   <form class="row" id="newAmbF"><input class="input" id="newAmbName" placeholder="Nombre de la nueva lista (p. ej. CENA TRANQUILA)" style="flex:1;min-width:200px" maxlength="60"><button class="btn cue">Crear lista de ambiente</button></form>
   </div>`;
   v.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{S.openSet=b.dataset.open;S.editSet=false;S.altOpen=null;render();window.scrollTo(0,0)});
-  $("newSetF").onsubmit=async e=>{e.preventDefault();const n=$("newSetName").value.trim();if(!n)return;const st={id:uid(),name:n,songIds:[],order:Date.now()};S.sets.push(st);await saveSet(st);S.openSet=st.id;render()};
+  $("newSetF").onsubmit=async e=>{e.preventDefault();const n=$("newSetName").value.trim();if(!n)return;const base=$("newSetFrom")&&S.sets.find(x=>x.id===$("newSetFrom").value);
+    // copia independiente: mismo orden, versión de pista, tono y velocidad; cambiarla no toca el original
+    const st=Object.assign(base?JSON.parse(JSON.stringify(base)):{songIds:[]},{id:uid(),name:n,order:Date.now()});S.sets.push(st);await saveSet(st);S.openSet=st.id;render();window.scrollTo(0,0);if(base)toast(`${n} creado con las canciones de ${base.name}`)};
   $("newAmbF").onsubmit=async e=>{e.preventDefault();const n=$("newAmbName").value.trim();if(!n)return;const st={id:uid(),name:n,songIds:[],order:Date.now(),kind:"ambient"};S.sets.push(st);await saveSet(st);S.openSet=st.id;render()};
 }
 function renderSet(id){const st=S.sets.find(x=>x.id===id);if(!st){S.openSet=null;return renderSets()}const v=$("view");const d=setDuration(st);const amb=st.kind==="ambient";const dbT=s=>((s.gain||0)>0?"+":"")+(s.gain||0)+" dB";

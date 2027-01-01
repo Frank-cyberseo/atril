@@ -1148,6 +1148,13 @@ async function renderSettings(){const v=$("view");const p=S.prefs;let est="";try
     <div class="row"><span class="btn file-btn">Elegir archivo .json<input type="file" id="bkFile" accept=".json,application/json,text/plain"></span><button class="btn" id="bkMerge">Restaurar (añadir a lo que hay)</button><span class="spacer"></span><button class="btn danger" id="bkReplace">Restaurar y reemplazar todo</button></div>
   </div>
   <div class="stack" style="background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px">
+    <h2>Clonar Atril en otra tablet</h2>
+    <div class="sub">Un solo archivo con todo: letras, pistas, repertorios y ajustes. Las dos tablets quedan iguales, pero después cada una va por su cuenta.</div>
+    <div class="row"><button class="btn cue" id="clDown">⬇ Crear clon completo</button><span class="btn file-btn">Cargar un clon<input type="file" id="clFile"></span></div>
+    <div class="note" id="clInfo" hidden></div>
+    <div class="row" id="clAsk" hidden><button class="btn danger" id="clGo">Cargar y reemplazar todo</button><button class="btn" id="clNo">Cancelar</button></div>
+  </div>
+  <div class="stack" style="background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px">
     <h2>Importar desde SingerPro</h2>
     <div class="sub">Solo para traer letras nuevas exportadas desde SingerPro. Ya importaste tu biblioteca: si vuelves a importar los mismos archivos, las canciones saldrán repetidas.</div>
     <div class="row"><span class="btn file-btn">Elegir archivos de SingerPro<input type="file" id="impSP" multiple></span></div>
@@ -1176,8 +1183,43 @@ async function renderSettings(){const v=$("view");const p=S.prefs;let est="";try
     toast(`Restauradas ${d.songs.length} canciones`);S.tab="sets";render()};
   $("bkMerge").onclick=()=>restore(false);
   armConfirm($("bkReplace"),"¿Reemplazar todo? Pulsa otra vez",()=>restore(true));
+  let clon=null;const clSay=m=>{const x=$("clInfo");if(x){x.textContent=m;x.hidden=!m}},clBusy=b=>["clDown","clFile","clGo","clNo","bkReplace","bkMerge"].forEach(i=>{if($(i))$(i).disabled=b});
+  $("clDown").onclick=async()=>{clBusy(true);clSay("Preparando el clon…");try{const c=await clonMake();const a=document.createElement("a"),u=URL.createObjectURL(c.blob);a.href=u;a.download=c.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3600000);
+      clSay(`Descargando ${c.name}: ${c.songs} canciones, ${c.tracks} pistas, ${clMB(c.blob.size)}. Espera a que Chrome termine la descarga antes de cerrar Atril.`+(c.missing.length?` Ojo, estas pistas no están guardadas en esta tablet y no van en el clon: ${c.missing.join(", ")}.`:""))}catch(e){clSay("No se pudo crear el clon: "+e.message)}clBusy(false)};
+  $("clFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;clon=null;$("clAsk").hidden=true;try{clon=await clonRead(f);const d=clon.data;
+      clSay(`Clon del ${new Date(d.date).toLocaleDateString("es-ES")}: ${d.songs.length} canciones, ${d.audio.length} pistas y ${d.setlists.length} repertorios. Al cargarlo se borra lo que hay en esta tablet (${S.songs.size} canciones y ${S.sets.length} repertorios).`);const g=$("clGo");g.classList.remove("armed");g.textContent="Cargar y reemplazar todo";$("clAsk").hidden=false}catch(er){clSay(er.message)}};
+  $("clNo").onclick=()=>{clon=null;$("clAsk").hidden=true;clSay("")};
+  armConfirm($("clGo"),"¿Reemplazar todo? Pulsa otra vez",async()=>{if(!clon)return;const c=clon;clon=null;$("clAsk").hidden=true;clBusy(true);ambStop(true);
+    try{await clonLoad(c,(i,n)=>clSay(`Copiando pistas: ${i} de ${n}. No cierres Atril ni apagues la pantalla.`));toast(`Clon cargado: ${c.data.songs.length} canciones`);S.tab="sets";S.openSet=null;render()}
+    catch(er){clSay("No se pudo cargar el clon; lo que tenías sigue igual. "+(er&&er.name==="QuotaExceededError"?"No queda espacio suficiente en la tablet.":(er&&er.message)||""));clBusy(false)}});
   armConfirm($("delDemo"),"¿Seguro? Pulsa otra vez",async()=>{for(const s of [...S.songs.values()])if(s.demo){S.songs.delete(s.id);await del("songs",s.id);await del("audio",s.id)}for(const st of [...S.sets]){st.songIds=st.songIds.filter(x=>S.songs.has(x));if(st.demo&&!st.songIds.length){S.sets=S.sets.filter(x=>x!==st);await del("setlists",st.id)}else await saveSet(st)}toast("Ejemplos borrados");render()});
 }
+
+/* ================= CLON COMPLETO (un archivo con todo) =================
+   Formato: marca + 12 cifras con el tamaño del índice + índice JSON + las pistas seguidas.
+   Las pistas se encadenan sin leerlas a memoria, para que quepan bibliotecas de varios GB. */
+const CLON="ATRILCLON1:";
+const clMB=b=>b>=1e9?(b/1e9).toFixed(1).replace(".",",")+" GB":Math.max(1,Math.round(b/1e6))+" MB";
+async function clonMake(){const songs=[...S.songs.values()],audio=[],parts=[],missing=[];
+  const add=async(key,name,label)=>{const b=await get("audio",key);if(!b){missing.push(label);return}audio.push({key,name:b.name||name||"pista",type:b.type||"",size:b.size});parts.push(b)};
+  for(const s of songs){if(s.hasAudio)await add(s.id,s.audioName,s.title);for(const a of (s.alts||[]))await add("alt:"+a.id,a.file,`${s.title} (${a.name})`)}
+  const idx=new Blob([JSON.stringify({app:"atril-clon",version:1,date:new Date().toISOString(),prefs:S.prefs,songs,setlists:S.sets,audio})]);
+  const d=new Date(),p=n=>String(n).padStart(2,"0");
+  return{name:`atril-clon-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}.atril`,blob:new Blob([CLON+String(idx.size).padStart(12,"0"),idx,...parts],{type:"application/octet-stream"}),songs:songs.length,tracks:audio.length,missing}}
+async function clonRead(file){const h=CLON.length+12,head=await file.slice(0,h).text();if(!head.startsWith(CLON))throw new Error("Ese archivo no es un clon de Atril.");
+  const from=h+parseInt(head.slice(CLON.length),10);let data;try{data=JSON.parse(await file.slice(h,from).text())}catch(e){throw new Error("El clon está incompleto. Vuelve a copiarlo desde la otra tablet.")}
+  if(file.size!==from+data.audio.reduce((t,a)=>t+a.size,0))throw new Error("El clon está incompleto. Vuelve a copiarlo desde la otra tablet.");return{file,from,data}}
+async function clonLoad({file,from,data},step){if(!db)throw new Error("Este navegador no deja guardar datos.");
+  const had=new Set(await req(db.transaction("audio").objectStore("audio").getAllKeys())),keys=new Set(data.audio.map(a=>a.key)),added=[];
+  // primero las pistas, con claves nuevas aparte; lo antiguo solo se borra cuando ya está todo copiado
+  try{let pos=from,i=0;for(const a of data.audio){step(++i,data.audio.length);const b=new File([file.slice(pos,pos+a.size)],a.name,{type:a.type});pos+=a.size;const k="clon:"+a.key;added.push(k);await req(db.transaction("audio","readwrite").objectStore("audio").put(b,k))}
+    const tx=db.transaction(STORES,"readwrite"),end=new Promise((ok,no)=>{tx.oncomplete=ok;tx.onabort=()=>no(tx.error||new Error("Error al guardar."));tx.onerror=()=>{}});
+    const so=tx.objectStore("songs"),se=tx.objectStore("setlists"),au=tx.objectStore("audio"),me=tx.objectStore("meta");
+    so.clear();se.clear();for(const k of had)if(!keys.has(k))au.delete(k);
+    for(const k of keys){const r=au.get("clon:"+k);r.onsuccess=()=>{au.put(r.result,k);au.delete("clon:"+k)}}
+    for(const s of data.songs){s.hasAudio=keys.has(s.id);so.put(s,s.id)}for(const st of data.setlists)se.put(st,st.id);me.put(data.prefs,"prefs");me.put(true,"seeded");await end}
+  catch(e){for(const k of added)try{await req(db.transaction("audio","readwrite").objectStore("audio").delete(k))}catch(_){}throw e}
+  S.songs.clear();data.songs.forEach(s=>S.songs.set(s.id,s));S.sets=data.setlists;Object.assign(S.prefs,data.prefs)}
 
 /* ================= MÚSICA AMBIENTE (solo lista) ================= */
 const A={audio:new Audio(),ids:[],i:0,st:null,url:null,vol:1,fading:false};

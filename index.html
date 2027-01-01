@@ -1210,13 +1210,16 @@ async function clonRead(file){const h=CLON.length+12,head=await file.slice(0,h).
   const from=h+parseInt(head.slice(CLON.length),10);let data;try{data=JSON.parse(await file.slice(h,from).text())}catch(e){throw new Error("El clon está incompleto. Vuelve a copiarlo desde la otra tablet.")}
   if(file.size!==from+data.audio.reduce((t,a)=>t+a.size,0))throw new Error("El clon está incompleto. Vuelve a copiarlo desde la otra tablet.");return{file,from,data}}
 async function clonLoad({file,from,data},step){if(!db)throw new Error("Este navegador no deja guardar datos.");
-  const had=new Set(await req(db.transaction("audio").objectStore("audio").getAllKeys())),keys=new Set(data.audio.map(a=>a.key)),added=[];
-  // primero las pistas, con claves nuevas aparte; lo antiguo solo se borra cuando ya está todo copiado
-  try{let pos=from,i=0;for(const a of data.audio){step(++i,data.audio.length);const b=new File([file.slice(pos,pos+a.size)],a.name,{type:a.type});pos+=a.size;const k="clon:"+a.key;added.push(k);await req(db.transaction("audio","readwrite").objectStore("audio").put(b,k))}
+  const had=new Set(await req(db.transaction("audio").objectStore("audio").getAllKeys())),keys=new Set(data.audio.map(a=>a.key)),added=[],used=new Set();
+  for(const s of S.songs.values()){used.add(s.id);for(const a of (s.alts||[]))used.add("alt:"+a.id)}const tmp=[];
+  const same=async(k,b)=>{const o=await req(db.transaction("audio").objectStore("audio").get(k));if(!o||o.size!==b.size)return false;const x=new Uint8Array(await o.arrayBuffer()),y=new Uint8Array(await b.arrayBuffer());return x.every((v,i)=>v===y[i])};
+  // primero las pistas. Solo las que ya usa una canción de aquí van aparte: así, en una tablet vacía no se copian dos veces. Las que ya están iguales se dejan.
+  // Lo antiguo se borra cuando ya está todo copiado
+  try{let pos=from,i=0;for(const a of data.audio){step(++i,data.audio.length);const b=new File([file.slice(pos,pos+a.size)],a.name,{type:a.type});pos+=a.size;let k=a.key;if(had.has(k)){if(await same(k,b))continue;if(used.has(k)){tmp.push(k);k="clon:"+k}}added.push(k);await req(db.transaction("audio","readwrite").objectStore("audio").put(b,k))}
     const tx=db.transaction(STORES,"readwrite"),end=new Promise((ok,no)=>{tx.oncomplete=ok;tx.onabort=()=>no(tx.error||new Error("Error al guardar."));tx.onerror=()=>{}});
     const so=tx.objectStore("songs"),se=tx.objectStore("setlists"),au=tx.objectStore("audio"),me=tx.objectStore("meta");
     so.clear();se.clear();for(const k of had)if(!keys.has(k))au.delete(k);
-    for(const k of keys){const r=au.get("clon:"+k);r.onsuccess=()=>{au.put(r.result,k);au.delete("clon:"+k)}}
+    for(const k of tmp){const r=au.get("clon:"+k);r.onsuccess=()=>{au.put(r.result,k);au.delete("clon:"+k)}}
     for(const s of data.songs){s.hasAudio=keys.has(s.id);so.put(s,s.id)}for(const st of data.setlists)se.put(st,st.id);me.put(data.prefs,"prefs");me.put(true,"seeded");await end}
   catch(e){for(const k of added)try{await req(db.transaction("audio","readwrite").objectStore("audio").delete(k))}catch(_){}throw e}
   S.songs.clear();data.songs.forEach(s=>S.songs.set(s.id,s));S.sets=data.setlists;Object.assign(S.prefs,data.prefs)}

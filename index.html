@@ -138,6 +138,21 @@ input[type=range]{width:100%;accent-color:var(--cue);height:32px}
 .endcard .t{flex:1;min-width:0;font-size:20px}
 .endcard .t b{color:var(--cue);display:block;font-family:var(--f-head);font-size:28px}
 .countin{position:absolute;top:30%;right:max(20px,env(safe-area-inset-right,0px));font-family:var(--f-head);font-size:20px;color:var(--cue);z-index:2;font-variant-numeric:tabular-nums}
+/* listado durante la canción: ocupa la mitad de abajo y la letra sigue corriendo arriba */
+#setlist{position:absolute;left:0;right:0;bottom:0;top:50%;z-index:5;background:#101010;border-top:3px solid var(--cue);display:flex;flex-direction:column}
+#setlist[hidden]{display:none}
+.sl-head,.sl-foot{display:flex;gap:12px;align-items:center;padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));font-size:20px}
+.sl-foot{border-top:1px solid #333;background:#1a1a1a;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 10px);min-height:78px}
+.sl-head>span,.sl-foot>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sl-foot b{color:var(--cue);font-size:24px}
+.sl-head #slLeft{flex:none;color:#ccc;font-variant-numeric:tabular-nums}
+#slRows{flex:1;overflow-y:auto;overscroll-behavior:contain}
+.sl-row{display:flex;gap:14px;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid #262626;color:#fff;font-size:26px;font-weight:700;padding:12px 16px;min-height:66px}
+.sl-row i{font-style:normal;color:#999;min-width:44px;text-align:right;font-variant-numeric:tabular-nums}
+.sl-row span{flex:1;min-width:0}
+.sl-row small{font-size:15px;letter-spacing:.04em}
+.sl-row.now{background:#2b2b2b}.sl-row.now small{color:#ccc}
+.sl-row.next{background:var(--cue);color:var(--cue-ink)}.sl-row.next i{color:inherit}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media (max-width:520px){.tabs{margin-left:0;width:100%}.tab{flex:1}h1{font-size:28px}}
 /* Lectura grande para escenario (pedido de Frank, dic 2026) */
@@ -187,6 +202,7 @@ body{font-size:21px}
   <div id="countin" class="countin" hidden></div>
   <div class="st-top">
     <button class="sbtn" id="stExit" aria-label="Salir del escenario">✕</button>
+    <button class="sbtn" id="stList" aria-label="Ver el listado sin parar la canción">☰ Lista</button>
     <button class="sbtn" id="stFind" aria-label="Buscar canción">🔍</button>
     <span class="st-pos" id="stPos"></span>
     <span class="st-next" id="stNext"></span>
@@ -208,6 +224,11 @@ body{font-size:21px}
       <button class="sbtn" id="stSync" aria-label="Cambiar modo de desfile"></button>
       <button class="sbtn" id="stReh" aria-label="Modo ensayo: avanzar y retroceder"></button>
     </div>
+  </div>
+  <div id="setlist" hidden>
+    <div class="sl-head"><span id="slNow"></span><span id="slLeft"></span><button class="sbtn" id="slClose">Cerrar lista</button></div>
+    <div id="slRows"></div>
+    <div class="sl-foot"><span id="slNext"></span><button class="sbtn main" id="slGo">▶ Empezar</button></div>
   </div>
   <div class="prog"><i id="progBar"></i></div>
 </div>
@@ -1258,11 +1279,11 @@ function base(){const s=G.song,d=aD()||s.duration||0,tail=Math.min(6,d*0.05);con
 async function openStage(ids,i,name,st){if(!ids.length)return;G.ret=null;G.retY=window.scrollY;G.ids=ids;G.name=name;G.set=st||null;stage.hidden=false;document.body.style.overflow="hidden";
   try{if(document.documentElement.requestFullscreen&&!document.fullscreenElement)await document.documentElement.requestFullscreen()}catch(e){}
   wakeOn();await loadSong(i,S.prefs.autostart);showCtl();cancelAnimationFrame(G.raf);G.last=performance.now();G.raf=requestAnimationFrame(tick)}
-async function loadSong(i,autoplay){clearAdv();$("endcard").hidden=true;G.audio.pause();if(G.url){URL.revokeObjectURL(G.url);G.url=null}
+async function loadSong(i,autoplay){clearAdv();closeList();G.next=null;$("endcard").hidden=true;G.audio.pause();if(G.url){URL.revokeObjectURL(G.url);G.url=null}
   G.i=Math.max(0,Math.min(G.ids.length-1,i));const s=S.songs.get(G.ids[G.i]);G.song=s;G.alt=altFor(G.set,s);G.boost=boostIn(s,G.alt);curSong=s;busUpd();G.src=null;G.pf=1;G.semi=0;G.cur=0;G.pos=0;G.offset=0;G.clock=0;G.running=false;
   lyricsEl.style.fontSize=s.font+"px";lyricsEl.innerHTML=lyricsHTML(s);scroller.scrollTop=0;
   $("stPos").innerHTML=esc(G.ids.length>1?`${G.i+1}/${G.ids.length} · ${G.name}`:G.name)+"<br><small class=\"st-ctx\">"+esc(ctxTxt())+"</small>";updateCtl();
-  const nx=S.songs.get(G.ids[G.i+1]);$("stNext").innerHTML=nx?`Siguiente: <b>${esc(nx.title)}</b>`:(G.ids.length>1?"Última canción":"");
+  nextLabel();$("stList").hidden=G.ids.length<2;
   if(s.hasAudio||G.alt){const blob=await get("audio",G.alt?"alt:"+G.alt.id:s.id);if(blob){G.src=blob;const use=blob;G.url=URL.createObjectURL(use);G.audio.src=G.url;await setSemi(keyIn(G.set,s))}else stageMsg(`La pista de esta canción no está guardada en la tablet${G.alt?" (versión "+esc(G.alt.name)+")":""}. Ábrela en Canciones y vuelve a pulsar “Cambiar pista”.`)}
   else{G.audio.removeAttribute("src");G.audio.load()}
   updateCtl();if(autoplay)play()}
@@ -1283,11 +1304,11 @@ function tick(t){const dt=Math.min(0.1,(t-G.last)/1000);G.last=t;
       if(Math.abs(scroller.scrollTop-G.pos)>=0.5)scroller.scrollTop=G.pos}
     const d=hasTrack()?(aD()||s.duration):0;
     if(S.prefs.rehearse&&!G.seeking&&d)$("rSeek").value=Math.round(c/d*1000);
-    $("tNow").textContent=fmt(c);$("tLeft").textContent=d?"-"+fmt(d-c):"";$("progBar").style.width=d?(c/d*100)+"%":"0";
+    $("tNow").textContent=fmt(c);$("tLeft").textContent=d?"-"+fmt(d-c):"";$("progBar").style.width=d?(c/d*100)+"%":"0";if(!$("setlist").hidden)$("slLeft").textContent=$("tLeft").textContent;
   }
   G.raf=requestAnimationFrame(tick)}
 
-function updateCtl(){const s=G.song;if(!s)return;document.querySelectorAll("[data-boostv]").forEach(x=>x.textContent=G.boost+"%");$("boostGroup").style.opacity=G.url?1:.4;$("bSave").hidden=!S.prefs.rehearse||!G.url||G.boost===boostIn(s,G.alt);$("tempoGroup").style.opacity=G.url?1:.4;$("pVal").textContent=tempoIn(G.set,s)+"%";$("keyGroup").style.opacity=G.url?1:.4;$("kVal").textContent=semiTxt(G.semi);$("kSave").hidden=!G.url||G.semi===keyIn(G.set,s)||G.cur!==G.semi;const rh=!!S.prefs.rehearse;$("rehRow").hidden=!rh;$("stReh").innerHTML=rh?"🎯 <small>ENSAYO ON</small>":"🎯 <small>ENSAYO</small>";$("stReh").style.borderColor=rh?"var(--cue)":"";$("stPlay").textContent=isPlaying()?"❚❚":"▶";$("fVal").textContent=s.font;$("sVal").textContent=s.speed;
+function updateCtl(){const s=G.song;if(!s)return;listSync();document.querySelectorAll("[data-boostv]").forEach(x=>x.textContent=G.boost+"%");$("boostGroup").style.opacity=G.url?1:.4;$("bSave").hidden=!S.prefs.rehearse||!G.url||G.boost===boostIn(s,G.alt);$("tempoGroup").style.opacity=G.url?1:.4;$("pVal").textContent=tempoIn(G.set,s)+"%";$("keyGroup").style.opacity=G.url?1:.4;$("kVal").textContent=semiTxt(G.semi);$("kSave").hidden=!G.url||G.semi===keyIn(G.set,s)||G.cur!==G.semi;const rh=!!S.prefs.rehearse;$("rehRow").hidden=!rh;$("stReh").innerHTML=rh?"🎯 <small>ENSAYO ON</small>":"🎯 <small>ENSAYO</small>";$("stReh").style.borderColor=rh?"var(--cue)":"";$("stPlay").textContent=isPlaying()?"❚❚":"▶";$("fVal").textContent=s.font;$("sVal").textContent=s.speed;
   const has=!!G.url;const sync=syncPref()&&has;$("speedGroup").style.opacity=sync?.4:1;
   $("stSync").hidden=true;$("tempoGroup").hidden=!rh;$("keyGroup").hidden=!rh;$("fontGroup").hidden=!rh;$("speedGroup").hidden=!rh;const cx=document.querySelector("#stPos .st-ctx");if(cx)cx.hidden=!!G.set&&!rh;
   $("tMode").textContent=has?((G.alt?G.alt.name+" · ":"")+(tempoIn(G.set,s)!==100?`Tempo ${tempoIn(G.set,s)}% `:"")+(G.semi?`Tono ${semiTxt(G.semi)}`:"")):"Solo letra"}
@@ -1304,7 +1325,7 @@ function hideCtl(){stage.classList.add("hidectl")}
 
 $("stPlay").onclick=toggle;
 $("stPrev").onclick=()=>{if(G.i>0)loadSong(G.i-1,false)};
-$("stNextBtn").onclick=()=>{if(G.i<G.ids.length-1)loadSong(G.i+1,S.prefs.autostart)};
+$("stNextBtn").onclick=()=>{if(nextIdx()<G.ids.length)loadSong(nextIdx(),S.prefs.autostart)};
 $("stBack").onclick=()=>{if(hasTrack())aSet(0);G.clock=0;G.pos=0;G.offset=0;scroller.scrollTop=0};
 const setFont=d=>{const s=G.song,old=lyricsEl.scrollHeight;s.font=Math.max(24,Math.min(140,s.font+d));lyricsEl.style.fontSize=s.font+"px";if(!syncOn())G.pos*=lyricsEl.scrollHeight/old;else G.offset=0;updateCtl();persist("Tamaño guardado en la canción")};
 $("fMinus").onclick=()=>setFont(-4);$("fPlus").onclick=()=>setFont(4);
@@ -1330,14 +1351,32 @@ $("stReh").onclick=()=>{S.prefs.rehearse=!S.prefs.rehearse;savePrefs();updateCtl
 
 G.audio.addEventListener("play",updateCtl);G.audio.addEventListener("pause",updateCtl);
 G.audio.addEventListener("error",()=>{if(!G.url||stage.hidden)return;const s=G.song,n=G.alt?G.alt.file||G.alt.name:s.audioName;stageMsg(`No se puede reproducir la pista “${esc(n)}”. El archivo está dañado, vacío o en un formato que el navegador no lee. Vuelve a elegirla en Canciones > ${esc(s.title)} > Cambiar pista (mejor un .mp3).`)});
-function stageMsg(html){const ec=$("endcard");ec.innerHTML=`<div class="t" style="font-size:17px">${html}</div><button class="sbtn" id="ecOk">Entendido</button>`;ec.hidden=false;showCtl();$("ecOk").onclick=()=>{ec.hidden=true}}
+function stageMsg(html){closeList();const ec=$("endcard");ec.innerHTML=`<div class="t" style="font-size:17px">${html}</div><button class="sbtn" id="ecOk">Entendido</button>`;ec.hidden=false;showCtl();$("ecOk").onclick=()=>{ec.hidden=true}}
 G.audio.addEventListener("loadedmetadata",()=>{const s=G.song;if(s&&s.hasAudio&&!G.alt&&aD()&&Math.abs((s.duration||0)-aD())>1){s.duration=aD();saveSong(s)}});
-G.audio.addEventListener("ended",()=>{updateCtl();showCtl();const nx=S.songs.get(G.ids[G.i+1]);const ec=$("endcard");
+G.audio.addEventListener("ended",()=>{updateCtl();if($("setlist").hidden)showCtl();const nx=S.songs.get(G.ids[nextIdx()]);const ec=$("endcard");
   if(!nx){ec.innerHTML=`<div class="t">Fin del repertorio</div><button class="sbtn" id="ecExit">Salir</button>`;ec.hidden=false;$("ecExit").onclick=closeStage;return}
-  ec.innerHTML=`<div class="t">Siguiente<b>${esc(nx.title)}</b><span id="ecCount" style="color:#aaa;font-size:15px"></span></div><button class="sbtn main" id="ecGo">▶ Empezar</button>${S.prefs.autoadvance?'<button class="sbtn" id="ecStop">Esperar</button>':""}`;ec.hidden=false;
-  $("ecGo").onclick=()=>loadSong(G.i+1,true);
-  if(S.prefs.autoadvance){let n=5;const step=()=>{const el=$("ecCount");if(el)el.textContent=`Empieza sola en ${n} s`;if(n--<=0){loadSong(G.i+1,true);return}G.adv=setTimeout(step,1000)};step();$("ecStop").onclick=()=>{clearAdv();$("ecCount").textContent="En espera";$("ecStop").remove()}}});
+  endNext(nx)});
+function endNext(nx){const ec=$("endcard"),adv=S.prefs.autoadvance&&$("setlist").hidden; // con el listado abierto no salta sola: está eligiendo
+  ec.innerHTML=`<div class="t">Siguiente<b>${esc(nx.title)}</b><span id="ecCount" style="color:#aaa;font-size:15px"></span></div><button class="sbtn main" id="ecGo">▶ Empezar</button>${adv?'<button class="sbtn" id="ecStop">Esperar</button>':""}`;ec.hidden=false;
+  $("ecGo").onclick=()=>loadSong(nextIdx(),true);
+  if(adv){let n=5;const step=()=>{const el=$("ecCount");if(el)el.textContent=`Empieza sola en ${n} s`;if(n--<=0){loadSong(nextIdx(),true);return}G.adv=setTimeout(step,1000)};step();$("ecStop").onclick=()=>{clearAdv();$("ecCount").textContent="En espera";$("ecStop").remove()}}}
 function clearAdv(){clearTimeout(G.adv);G.adv=null}
+
+/* ---------- Listado durante la canción: mirar y elegir la siguiente sin parar la que suena ---------- */
+const nextIdx=()=>G.next!=null?G.next:G.i+1;
+const sounding=()=>hasTrack()&&isPlaying();
+function nextLabel(){const nx=S.songs.get(G.ids[nextIdx()]);$("stNext").innerHTML=nx?`Siguiente: <b>${esc(nx.title)}</b>`:(G.ids.length>1?"Última canción":"")}
+function setNext(i){G.next=i;nextLabel();const ec=$("endcard"),nx=S.songs.get(G.ids[nextIdx()]);if(nx&&!ec.hidden&&!sounding()){clearAdv();endNext(nx)}listSync()}
+function openList(){clearAdv();closeFinder();$("slRows").innerHTML=G.ids.map((id,i)=>{const s=S.songs.get(id);return s?`<button class="sl-row" data-li="${i}"><i>${i+1}</i><span>${esc(s.title)}</span><small></small></button>`:""}).join("");
+  $("slRows").querySelectorAll("[data-li]").forEach(b=>b.onclick=()=>{const i=+b.dataset.li;if(i===G.i&&isPlaying())return;setNext(G.next===i?null:i)});
+  $("setlist").hidden=false;hideCtl();listSync();const cur=$("slRows").querySelector(".now");if(cur)$("slRows").scrollTop=cur.offsetTop-$("slRows").offsetTop-70}
+function closeList(){if($("setlist").hidden)return;$("setlist").hidden=true;showCtl();const nx=S.songs.get(G.ids[nextIdx()]);if(nx&&!$("endcard").hidden)endNext(nx)}
+function listSync(){if($("setlist").hidden)return;const on=isPlaying(),n=nextIdx(),nx=S.songs.get(G.ids[n]);
+  $("slNow").textContent=(on?"Sonando: ":"Parada: ")+G.song.title;
+  $("slRows").querySelectorAll("[data-li]").forEach(b=>{const i=+b.dataset.li,isN=i===n,isC=i===G.i&&!isN;b.classList.toggle("next",isN);b.classList.toggle("now",isC);b.lastElementChild.textContent=isN?"SIGUIENTE":isC&&on?"SONANDO":""});
+  $("slNext").innerHTML=nx?`Siguiente: <b>${esc(nx.title)}</b>`:"Última canción: toca otra para elegirla";$("slGo").hidden=!nx||sounding()}
+$("stList").onclick=openList;$("slClose").onclick=closeList;
+$("slGo").onclick=()=>{if(!sounding()&&S.songs.get(G.ids[nextIdx()]))loadSong(nextIdx(),true)};
 
 $("stFind").onclick=openFinder;
 function openFinder(){let f=$("finder");if(!f){f=document.createElement("div");f.id="finder";f.style.cssText="position:absolute;inset:0;z-index:6;background:rgba(0,0,0,.94);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 12px) max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px));gap:10px";stage.appendChild(f)}
@@ -1345,9 +1384,11 @@ function openFinder(){let f=$("finder");if(!f){f=document.createElement("div");f
   const draw=()=>{const q=norm($("fQ").value);$("fList").innerHTML=G.ids.map((id,i)=>({s:S.songs.get(id),i})).filter(x=>x.s).map(x=>(x.sc=q?fz(q,x.s.title):1,x)).filter(x=>x.sc>0).sort((a,b)=>b.sc-a.sc||a.i-b.i).map(x=>`<button data-fi="${x.i}" style="display:flex;gap:14px;align-items:center;width:100%;text-align:left;background:${x.i===G.i?"#2a2000":"none"};border:0;border-bottom:1px solid #222;color:#fff;font-size:22px;font-weight:700;padding:14px 4px;min-height:60px"><span style="color:#888;min-width:40px;text-align:right;font-variant-numeric:tabular-nums">${x.i+1}</span><span style="flex:1;min-width:0">${esc(x.s.title)}</span></button>`).join("")||'<div style="color:#888;padding:20px">Ninguna canción coincide en esta lista.</div>';
     if(q){const inL=new Set(G.ids);const more=sortedSongs().filter(s=>!inL.has(s.id)&&!s.demo&&(s.lyrics.trim()||s.hasAudio||(s.alts||[]).length)).map(s=>({s,sc:fz(q,s.title)})).filter(x=>x.sc>0).sort((a,b)=>b.sc-a.sc).slice(0,30);
       if(more.length)$("fList").insertAdjacentHTML("beforeend",`<div style="color:#ffb121;font-size:15px;font-weight:700;padding:16px 4px 6px">En tu biblioteca (fuera de esta lista)</div>`+more.map(x=>`<button data-fs="${x.s.id}" style="display:flex;gap:14px;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid #222;color:#ddd;font-size:22px;font-weight:700;padding:14px 4px;min-height:60px"><span style="color:#888;min-width:40px;text-align:right">+</span><span style="flex:1;min-width:0">${esc(x.s.title)}</span></button>`).join(""))}
-    $("fList").querySelectorAll("[data-fi]").forEach(b=>b.onclick=()=>{closeFinder();loadSong(+b.dataset.fi,S.prefs.autostart)});
-    $("fList").querySelectorAll("[data-fs]").forEach(b=>b.onclick=()=>{closeFinder();G.ids=G.ids.slice();G.ids.splice(G.i+1,0,b.dataset.fs);loadSong(G.i+1,S.prefs.autostart)})};
+    $("fList").querySelectorAll("[data-fi]").forEach(b=>b.onclick=()=>{const i=+b.dataset.fi;closeFinder();if(!sounding())return loadSong(i,S.prefs.autostart);if(i!==G.i)queued(i)});
+    $("fList").querySelectorAll("[data-fs]").forEach(b=>b.onclick=()=>{closeFinder();G.ids=G.ids.slice();G.ids.splice(G.i+1,0,b.dataset.fs);if(sounding())queued(G.i+1);else loadSong(G.i+1,S.prefs.autostart)})};
   draw();$("fQ").oninput=draw;$("fClose").onclick=closeFinder;setTimeout(()=>$("fQ").focus(),50)}
+/* elegida con una pista sonando: se queda esperando, no corta la actual */
+function queued(i){setNext(i);$("stList").hidden=G.ids.length<2;toast(`Siguiente: ${S.songs.get(G.ids[i]).title}`)}
 function closeFinder(){const f=$("finder");if(f)f.hidden=true}
 document.addEventListener("keydown",e=>{if(stage.hidden)return;const k=e.key;if(e.target&&e.target.tagName==="INPUT"){if(k==="Escape")closeFinder();return}
   if(k===" "||k==="Enter"){e.preventDefault();toggle()}
@@ -1355,11 +1396,11 @@ document.addEventListener("keydown",e=>{if(stage.hidden)return;const k=e.key;if(
   else if(k==="ArrowLeft"||k==="PageUp"){e.preventDefault();$("stPrev").click()}
   else if(k==="ArrowUp"){e.preventDefault();setSpeed(2)}
   else if(k==="ArrowDown"){e.preventDefault();setSpeed(-2)}
-  else if(k==="Escape"){closeStage()}});
+  else if(k==="Escape"){if(!$("setlist").hidden)closeList();else closeStage()}});
 
 async function wakeOn(){try{if("wakeLock" in navigator)G.wake=await navigator.wakeLock.request("screen")}catch(e){G.wake=null}}
 document.addEventListener("visibilitychange",()=>{if(!stage.hidden&&document.visibilityState==="visible")wakeOn()});
-function closeStage(){pause();clearAdv();stage.hidden=true;document.body.style.overflow="";$("endcard").hidden=true;cancelAnimationFrame(G.raf);
+function closeStage(){pause();clearAdv();closeList();stage.hidden=true;document.body.style.overflow="";$("endcard").hidden=true;cancelAnimationFrame(G.raf);
   try{G.wake&&G.wake.release()}catch(e){}G.wake=null;try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}const r=G.ret;G.ret=null;if(r&&S.songs.has(r.id)){editSong(r.id);requestAnimationFrame(()=>window.scrollTo(0,r.y))}else{const y=G.retY||0;render();requestAnimationFrame(()=>window.scrollTo(0,y))}}
 
 /* ================= Ejemplos para la primera vez ================= */
